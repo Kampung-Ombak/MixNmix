@@ -1,0 +1,111 @@
+name: Validate Static App
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate inline JavaScript and local entry assets
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          import os from "node:os";
+          import path from "node:path";
+          import { spawnSync } from "node:child_process";
+
+          const root = process.cwd();
+          const htmlPath = path.join(root, "index.html");
+          if (!fs.existsSync(htmlPath)) throw new Error("Missing root index.html");
+          const html = fs.readFileSync(htmlPath, "utf8");
+          if (!/<title\b[^>]*>\s*[^<]+<\/title>/i.test(html)) throw new Error("HTML title is missing");
+
+          const temp = fs.mkdtempSync(path.join(os.tmpdir(), "static-app-check-"));
+          let inlineCount = 0;
+          let localAssetCount = 0;
+          const errors = [];
+
+          try {
+            const scriptRe = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
+            for (const match of html.matchAll(scriptRe)) {
+              const attrs = match[1] || "";
+              const code = match[2] || "";
+              if (/\bsrc\s*=/.test(attrs) || !code.trim()) continue;
+              const type = (attrs.match(/\btype\s*=\s*["']([^"']+)["']/i) || [])[1] || "";
+              if (/^(application\/(?:ld\+json|json)|importmap)$/i.test(type)) continue;
+
+              inlineCount++;
+              const extension = /\btype\s*=\s*["']module["']/i.test(attrs) ? "mjs" : "cjs";
+              const file = path.join(temp, `inline-${inlineCount}.${extension}`);
+              fs.writeFileSync(file, code, "utf8");
+              const result = spawnSync(process.execPath, ["--check", file], { encoding: "utf8" });
+              if (result.status !== 0) {
+                errors.push(`Inline script #${inlineCount}: ${result.stderr || result.stdout || "syntax check failed"}`);
+              }
+            }
+
+            const checkLocal = (value, label) => {
+              if (!value || /^(?:[a-z]+:|\/\/|#)/i.test(value)) return;
+              const clean = decodeURIComponent(value.split(/[?#]/, 1)[0]);
+              const relative = clean.replace(/^\.\//, "").replace(/^\//, "");
+              if (!relative) return;
+              const resolved = path.resolve(root, relative);
+              if (!resolved.startsWith(root + path.sep) && resolved !== root) {
+                errors.push(`${label} escapes repository root: ${value}`);
+                return;
+              }
+              if (!fs.existsSync(resolved)) errors.push(`Missing local ${label}: ${value}`);
+              else localAssetCount++;
+            };
+
+            for (const match of html.matchAll(/<script\b([^>]*)>/gi)) {
+              const attrs = match[1] || "";
+              const src = (attrs.match(/\bsrc\s*=\s*["']([^"']+)["']/i) || [])[1];
+              if (src) checkLocal(src, "script asset");
+            }
+            for (const match of html.matchAll(/<link\b([^>]*)>/gi)) {
+              const attrs = match[1] || "";
+              const href = (attrs.match(/\bhref\s*=\s*["']([^"']+)["']/i) || [])[1];
+              const rel = (attrs.match(/\brel\s*=\s*["']([^"']+)["']/i) || [])[1] || "";
+              if (href && /stylesheet|icon|manifest|apple-touch-icon/i.test(rel)) checkLocal(href, "linked asset");
+            }
+
+            const manifestPath = path.join(root, "manifest.json");
+            if (fs.existsSync(manifestPath)) {
+              const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+              if (!manifest.name || !manifest.start_url || !manifest.scope) {
+                errors.push("PWA manifest is missing name, start_url, or scope.");
+              }
+              for (const icon of manifest.icons || []) checkLocal(icon.src, "PWA icon");
+            }
+
+            if (inlineCount === 0) errors.push("No inline JavaScript blocks found; verify the expected entry file.");
+            if (errors.length) {
+              for (const error of errors) console.error(`FAIL: ${error}`);
+              process.exitCode = 1;
+            } else {
+              console.log(`PASS: ${inlineCount} inline JavaScript block(s) parsed; ${localAssetCount} local entry asset(s) found.`);
+              console.log("This is a static syntax/asset check, not a browser or audio/video runtime test.");
+            }
+          } finally {
+            fs.rmSync(temp, { recursive: true, force: true });
+          }
+          NODE
