@@ -118,9 +118,10 @@
     }));
   }
 
-  async function exchangeAppSession(user) {
-    if (!user) throw new Error("FIREBASE_USER_REQUIRED");
-    const firebaseIdToken = await user.getIdToken(true);
+  async function exchangeAppSession(firebaseIdToken) {
+    if (typeof firebaseIdToken !== "string" || firebaseIdToken.length < 100 || firebaseIdToken.length > 10000) {
+      throw new Error("FIREBASE_ID_TOKEN_REQUIRED");
+    }
     const sessionResponse = await fetch(workerUrl + "/v2/apps/" + appId + "/auth/session", {
       method: "POST",
       headers: {
@@ -180,7 +181,7 @@
     currentUid = user.uid;
     try {
       showLogin("Memeriksa akun dan persetujuan SONGNMFY...", "loading");
-      await exchangeAppSession(user);
+      await exchangeAppSession(await user.getIdToken(true));
     } catch (error) {
       appSessionToken = "";
       showFailure(readableError(error && error.message));
@@ -272,10 +273,15 @@
         appSessionToken = "";
         activeMember = null;
         currentUid = "";
-        showLogin("Masuk untuk membuka aplikasi.", "");
+        if (window.parent !== window) {
+          root.hidden = true;
+          document.documentElement.classList.add("core-app-auth-locked");
+        } else {
+          showLogin("Masuk untuk membuka aplikasi.", "");
+        }
         return;
       }
-      activate(user, false);
+      if (window.parent === window) activate(user, false);
     });
   }
 
@@ -286,6 +292,31 @@
     request: workerRequest,
     logout
   });
+
+  const SONGNMFY_PARENT_ORIGIN = "https://feat-songnmfy-core-session-c.songnmfy-production.pages.dev";
+  const embeddedInSongnmfy = window.parent !== window;
+
+  if (embeddedInSongnmfy) {
+    window.addEventListener("message", async (event) => {
+      if (event.origin !== SONGNMFY_PARENT_ORIGIN || event.source !== window.parent) return;
+      const data = event.data || {};
+      if (data.appId !== appId) return;
+      if (data.type === "SONGNMFY_SSO_TOKEN") {
+        try {
+          await exchangeAppSession(data.firebaseIdToken);
+          currentUid = activeMember && activeMember.uid || "";
+        } catch (error) {
+          appSessionToken = "";
+          showFailure(readableError(error && error.message));
+        }
+      } else if (data.type === "SONGNMFY_SSO_LOGOUT") {
+        await logout();
+        root.hidden = true;
+      }
+    });
+    // A ready signal is sent only to the exact authenticated SONGNMFY Preview origin.
+    window.parent.postMessage({ type: "SONGNMFY_SSO_READY", appId }, SONGNMFY_PARENT_ORIGIN);
+  }
 
   init();
 })();
