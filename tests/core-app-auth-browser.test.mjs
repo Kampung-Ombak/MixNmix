@@ -12,13 +12,15 @@ const PARENT_ORIGIN = "https://feat-songnmfy-core-session-c.songnmfy-production.
 const MIXER_ORIGIN = "https://songnmfy-audio-mixer-preview.pages.dev";
 const AUDIONMIX_ORIGIN = "https://songnmfy-audionmix-preview.pages.dev";
 const CHILD_ORIGIN = APP_ID === "audio-mixer" ? MIXER_ORIGIN : AUDIONMIX_ORIGIN;
+const PROJECT_CONTEXT = {"schema":"songnmfy-studio-project-context-v1","projectId":"SNF-20261209-ABCDEF12","proofId":"SNF-20261209-ABCDEF12","trackId":"fixture-track-123"};
 const WORKER_ORIGIN = "https://songnmfy-core-auth-preview-songnmfy-backend.ocak-fn22.workers.dev";
 const authSource = fs.readFileSync(new URL("../core-app-auth.js", import.meta.url), "utf8");
 const appHtml = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
 
 test("real CORE child auth client: SSO, authorized file import, send policy, and logout", async () => {
   assert.ok(appHtml.includes("handleFiles(this.files)"), "AUDIO MIXER file input must keep using its existing queue handler");
-  assert.ok(appHtml.includes("audioQueue.push({ file, status: 'queued' });"), "AUDIO MIXER must append imported files to its existing audio queue");
+  assert.ok(appHtml.includes("audioQueue.push({ file, status: 'queued', projectContext });"), "AUDIO MIXER must append imported files with their Project ID to its existing audio queue");
+  assert.ok(appHtml.includes('recordEvent?.("mastering_completed", job.projectContext'), "AUDIO MIXER must record the completed mastering step");
   const browser = await chromium.launch({ headless: true });
   let logoutRequests = 0;
   try {
@@ -45,8 +47,9 @@ test("real CORE child auth client: SSO, authorized file import, send policy, and
           'const bad=new File(["bad"],"unauthorized.wav",{type:"audio/wav"});' +
           'child().postMessage({type:"SONGNMFY_FILE_HANDOFF_RECEIVE",appId:APP_ID,sourceAppId:"unauthorized-app",files:[bad]},CHILD_ORIGIN);' +
           'const good=new File(["good"],"parent-import.wav",{type:"audio/wav"});' +
-          'child().postMessage({type:"SONGNMFY_FILE_HANDOFF_RECEIVE",appId:APP_ID,sourceAppId:' + JSON.stringify(VALID_SOURCE) + ',files:[good]},CHILD_ORIGIN);}' +
-        'if(data.type==="SONGNMFY_FILE_HANDOFF_SEND"&&data.appId===APP_ID){document.body.dataset.childSent=data.targetAppId;}' +
+          'child().postMessage({type:"SONGNMFY_FILE_HANDOFF_RECEIVE",appId:APP_ID,sourceAppId:' + JSON.stringify(VALID_SOURCE) + ',projectContext:' + JSON.stringify(PROJECT_CONTEXT) + ',files:[good]},CHILD_ORIGIN);}' +
+        'if(data.type==="SONGNMFY_FILE_HANDOFF_SEND"&&data.appId===APP_ID){document.body.dataset.childSent=data.targetAppId;document.body.dataset.childProjectId=data.projectContext?.projectId||"";}' +
+        'if(data.type==="SONGNMFY_STUDIO_PROCESS_EVENT"&&data.appId===APP_ID){document.body.dataset.studioEvent=data.eventType||"";document.body.dataset.studioProjectId=data.projectContext?.projectId||"";}' +
         'if(data.type==="SONGNMFY_APP_SESSION_LOGGED_OUT"&&data.appId===APP_ID){document.body.dataset.loggedOut="true";}' +
       '});</script></head><body><iframe id="child" src="' + CHILD_ORIGIN + '/"></iframe></body></html>';
 
@@ -64,6 +67,7 @@ test("real CORE child auth client: SSO, authorized file import, send policy, and
       'window.firebase={apps:[],initializeApp(){this.apps.push({name:"test"});},auth:mockFirebaseAuth};' +
       'document.getElementById(' + JSON.stringify(INPUT_ID) + ').addEventListener("change",event=>{' +
         'document.body.dataset.imported=Array.from(event.target.files).map(file=>file.name).join(",");' +
+        'const context=window.SONGNMFYStudioHandoff?.getCurrentImportContext?.();document.body.dataset.importProjectId=context?.projectId||"";' +
       '});' +
       '</script><script>' + authSource +
       '</script><script>window.addEventListener("message",event=>{document.body.dataset.lastParentMessage=(event.data||{}).type||"";document.body.dataset.lastParentOrigin=event.origin;document.body.dataset.lastParentSource=event.source===window.parent?"parent":"other";});</script></body></html>';
@@ -132,16 +136,23 @@ test("real CORE child auth client: SSO, authorized file import, send policy, and
       "authorized handoff should populate the real child auth client's configured file input");
     assert.equal(await childFrame.locator("body").getAttribute("data-imported"), "parent-import.wav",
       "receiver should dispatch the input change event");
+    assert.equal(await childFrame.locator("body").getAttribute("data-import-project-id"), PROJECT_CONTEXT.projectId,
+      "the import handler must see the Project ID synchronously during the file input event");
+    await page.waitForFunction(() => document.body.dataset.studioEvent === "handoff_imported");
+    assert.equal(await page.locator("body").getAttribute("data-studio-project-id"), PROJECT_CONTEXT.projectId,
+      "the child must report the accepted import as a process event to the trusted parent");
     assert.equal(await childFrame.evaluate(() => window.SONGNMFYCoreAppSession.isAuthenticated()), true,
       "child CORE app session should be active only after the mocked /me check");
 
     const childSendResult = await childFrame.evaluate(({ target }) => {
       const file = new File(["child output"], "child-output.wav", { type: "audio/wav" });
-      return window.SONGNMFYStudioHandoff.sendFiles(target, [file]);
+      return window.SONGNMFYStudioHandoff.sendFiles(target, [file], {"schema":"songnmfy-studio-project-context-v1","projectId":"SNF-20261209-ABCDEF12","proofId":"SNF-20261209-ABCDEF12","trackId":"fixture-track-123"});
     }, { target: SEND_TARGET });
     assert.equal(childSendResult, EXPECT_SEND, "child send policy should match its configured app role");
     if (EXPECT_SEND) {
       await page.waitForFunction(expected => document.body.dataset.childSent === expected, SEND_TARGET);
+      assert.equal(await page.locator("body").getAttribute("data-child-project-id"), PROJECT_CONTEXT.projectId,
+        "AUDIO MIXER must preserve Project ID when handing mastered audio to AUDIONMIX");
     } else {
       assert.equal(await page.locator("body").getAttribute("data-child-sent"), null,
         "AUDIONMIX must not send files onward");
