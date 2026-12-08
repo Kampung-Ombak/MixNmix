@@ -3,9 +3,9 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 
 const html = fs.readFileSync("index.html", "utf8");
-const appIdMatch = html.match(/appId:\\s*"([^"]+)"/);
-const originMatch = html.match(/expectedOrigin:\\s*"([^"]+)"/);
-const workerMatch = html.match(/workerUrl:\\s*"([^"]+)"/);
+const appIdMatch = html.match(/appId:\s*"([^"]+)"/);
+const originMatch = html.match(/expectedOrigin:\s*"([^"]+)"/);
+const workerMatch = html.match(/workerUrl:\s*"([^"]+)"/);
 assert.ok(appIdMatch && originMatch && workerMatch, "Preview app auth config must exist");
 const appId = appIdMatch[1];
 const expectedOrigin = originMatch[1];
@@ -145,7 +145,7 @@ function makeHarness(options = {}) {
   vm.runInNewContext(fs.readFileSync("core-app-auth.js", "utf8"), context, {
     filename: "core-app-auth.js",
   });
-  return { root, elements, bodyChildren, emitted, calls, auth, user, window, context, setPending: value => { pending = value; } };
+  return { root, elements, bodyChildren, emitted, calls, auth, user, window, context, documentElementClasses, setPending: value => { pending = value; } };
 }
 
 async function testActiveLoginAndLogout() {
@@ -157,7 +157,7 @@ async function testActiveLoginAndLogout() {
   password.value = "not-a-real-password";
   await h.root.querySelector("#core-app-auth-form").fire("submit");
   assert.equal(h.root.hidden, true, "Active CORE member should unlock Preview");
-  assert.equal(h.documentElementClass?.contains?.("core-app-auth-locked") || false, false);
+  assert.equal(h.documentElementClasses.has("core-app-auth-locked"), false);
   assert.ok(h.emitted.some(event => event.type === "SONGNMFY:app-session-ready"), "Successful app session must emit ready event");
   assert.ok(h.calls.some(call => call.url.endsWith("/v2/apps/" + appId + "/auth/session")), "Correct app-scoped session route must be called");
   assert.ok(h.calls.some(call => call.url.endsWith("/v2/apps/" + appId + "/me")), "CORE /me must be checked before unlocking");
@@ -176,7 +176,7 @@ async function testActiveLoginAndLogout() {
 
 async function testPendingMember() {
   const h = makeHarness({ pending: true });
-  await h.root.querySelector("#core-app-auth-email").value = "pending@example.invalid";
+  h.root.querySelector("#core-app-auth-email").value = "pending@example.invalid";
   h.root.querySelector("#core-app-auth-password").value = "not-a-real-password";
   await h.root.querySelector("#core-app-auth-form").fire("submit");
   assert.equal(h.root.hidden, false, "Pending member must not unlock the app");
