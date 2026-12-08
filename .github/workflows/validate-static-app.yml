@@ -13,7 +13,7 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 12
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -141,3 +141,10 @@ jobs:
             fs.rmSync(temp, { recursive: true, force: true });
           }
           NODE
+
+      - name: Install free Playwright browser test dependency
+        run: npm install --no-save --no-package-lock playwright
+      - name: Install Chromium for browser acceptance tests
+        run: npx playwright install --with-deps chromium
+      - name: Run real CORE child auth browser test
+        run: node --test tests/core-app-auth-browser.test.mjs
