@@ -313,7 +313,7 @@
       if (!file || Object.prototype.toString.call(file) !== "[object File]" ||
           typeof file.name !== "string" || typeof file.size !== "number" ||
           typeof file.type !== "string" ||
-          (!/^audio\\//i.test(file.type) && !/\\.(mp3|wav|ogg|m4a|aac|flac|opus|aiff?)$/i.test(file.name))) return false;
+          (!/^audio\//i.test(file.type) && !/\.(mp3|wav|ogg|m4a|aac|flac|opus|aiff?)$/i.test(file.name))) return false;
       total += file.size;
       if (total > HANDOFF_MAX_BYTES) return false;
     }
@@ -323,7 +323,7 @@
   function acceptHandoff(data) {
     if (!appSessionToken || !handoffSources.has(String(data.sourceAppId || "")) || !isValidHandoffFiles(data.files)) return;
     const files = data.files;
-    const summary = files.map(file => file.name + " (" + (file.size / 1048576).toFixed(1) + " MB)").join("\\n");
+    const summary = files.map(file => file.name + " (" + (file.size / 1048576).toFixed(1) + " MB)").join("\n");
     if (!window.confirm("Impor " + files.length + " file audio dari " + data.sourceAppId + "?\\n\\n" + summary + "\\n\\nFile akan ditambahkan tanpa menghapus file yang sudah ada.")) return;
     const input = document.getElementById(handoffInputId);
     if (!input) {
