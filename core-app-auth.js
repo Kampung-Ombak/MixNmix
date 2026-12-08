@@ -302,7 +302,8 @@
   const SONGNMFY_PARENT_ORIGIN = "https://feat-songnmfy-core-session-c.songnmfy-production.pages.dev";
   const embeddedInSongnmfy = window.parent !== window;
   const HANDOFF_MAX_BYTES = 100 * 1024 * 1024;
-  const handoffTargets = appId === "audio-mixer" ? new Set(["audionmix"]) : new Set(["audio-mixer"]);
+  const handoffTargets = appId === "audio-mixer" ? new Set(["audionmix"]) : new Set();
+  const handoffSources = appId === "audio-mixer" ? new Set(["songnmfy"]) : new Set(["audio-mixer"]);
   const handoffInputId = appId === "audio-mixer" ? "audio-file" : "audioInput";
 
   function isValidHandoffFiles(files) {
@@ -320,7 +321,7 @@
   }
 
   function acceptHandoff(data) {
-    if (!appSessionToken || !handoffTargets.has(String(data.sourceAppId || "")) || !isValidHandoffFiles(data.files)) return;
+    if (!appSessionToken || !handoffSources.has(String(data.sourceAppId || "")) || !isValidHandoffFiles(data.files)) return;
     const files = data.files;
     const summary = files.map(file => file.name + " (" + (file.size / 1048576).toFixed(1) + " MB)").join("\\n");
     if (!window.confirm("Impor " + files.length + " file audio dari " + data.sourceAppId + "?\\n\\n" + summary + "\\n\\nFile akan ditambahkan tanpa menghapus file yang sudah ada.")) return;
