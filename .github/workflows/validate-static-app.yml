@@ -52,6 +52,13 @@ jobs:
               !authCode.includes("appSessionToken")) {
             throw new Error("CORE app-session isolation and in-memory token invariants are incomplete.");
           }
+          if (!authCode.includes('https://feat-songnmfy-core-session-c.songnmfy-production.pages.dev') ||
+              !authCode.includes('event.origin !== SONGNMFY_PARENT_ORIGIN') ||
+              !authCode.includes('event.source !== window.parent') ||
+              !authCode.includes('SONGNMFY_SSO_TOKEN') ||
+              !authCode.includes('SONGNMFY_SSO_LOGOUT')) {
+            throw new Error("Single-login SSO must validate the exact SONGNMFY parent origin/source and support token/logout messages.");
+          }
           const expectedAppId = html.includes("<title>AUDIO MIXER</title>") ? "audio-mixer" : "audionmix";
           if (!html.includes('appId: "' + expectedAppId + '"')) {
             throw new Error("App ID must be fixed to the matching application, not user-controlled.");
