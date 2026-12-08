@@ -65,7 +65,7 @@ function makeHarness(options = {}) {
       insertBefore(element) { bodyChildren.unshift(element); },
       appendChild(element) { bodyChildren.push(element); element.isConnected = true; },
     },
-    createElement(tag) { return new FakeElement(tag); },
+    createElement(tag) { return tag === "section" ? root : new FakeElement(tag); },
   };
 
   const user = {
@@ -121,6 +121,7 @@ function makeHarness(options = {}) {
     throw new Error("Unexpected test request: " + init.method + " " + url);
   };
   const window = {
+    firebase,
     SONGNMFY_CORE_APP_AUTH: {
       appId,
       workerUrl,
