@@ -38,6 +38,25 @@ jobs:
           const html = fs.readFileSync(htmlPath, "utf8");
           if (!/<title\b[^>]*>\s*[^<]+<\/title>/i.test(html)) throw new Error("HTML title is missing");
 
+          const authPath = path.join(root, "core-app-auth.js");
+          if (!fs.existsSync(authPath)) throw new Error("Missing CORE app auth client");
+          const authCode = fs.readFileSync(authPath, "utf8");
+          const authCheck = spawnSync(process.execPath, ["--check", authPath], { encoding: "utf8" });
+          if (authCheck.status !== 0) throw new Error("CORE app auth syntax failed: " + (authCheck.stderr || authCheck.stdout));
+          if (/localStorage|sessionStorage/.test(authCode)) {
+            throw new Error("CORE app-session bearer token must not be persisted in browser storage.");
+          }
+          if (!authCode.includes('credentials, "omit"') && !/credentials:\\s*"omit"/.test(authCode)) {
+            throw new Error("CORE app-session requests must omit browser credentials.");
+          }
+          if (!/v2\\/apps\\//.test(authCode) || !authCode.includes("appSessionToken")) {
+            throw new Error("CORE app-session routes or in-memory token are missing.");
+          }
+          const expectedAppId = /<title\\b[^>]*>\\s*AUDIO MIXER\\s*<\\/title>/i.test(html) ? "audio-mixer" : "audionmix";
+          if (!html.includes('appId: "' + expectedAppId + '"')) {
+            throw new Error("App ID must be fixed to the matching application, not user-controlled.");
+          }
+
           const temp = fs.mkdtempSync(path.join(os.tmpdir(), "static-app-check-"));
           let inlineCount = 0;
           let localAssetCount = 0;
