@@ -239,11 +239,11 @@
       const email = $("#core-app-auth-email").value.trim();
       const password = $("#core-app-auth-password").value;
       if (!email || !password) return;
-      busy = true;
       $("#core-app-auth-submit").disabled = true;
       message("Memproses login Firebase...", "loading");
       try {
         await firebaseAuth.signInWithEmailAndPassword(email, password);
+        if (firebaseAuth.currentUser) await activate(firebaseAuth.currentUser, true);
       } catch (error) {
         const code = String(error && error.code || "");
         const friendly = code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found"
@@ -253,7 +253,6 @@
             : "Login Firebase gagal. Periksa koneksi dan informasi akun.";
         message(friendly, "error");
       } finally {
-        busy = false;
         $("#core-app-auth-submit").disabled = false;
       }
     });
