@@ -52,6 +52,17 @@ jobs:
               !authCode.includes("appSessionToken")) {
             throw new Error("CORE app-session isolation and in-memory token invariants are incomplete.");
           }
+          if (!authCode.includes("core-app-auth-signout") ||
+              !authCode.includes('addEventListener("click", logout)')) {
+            throw new Error("CORE app must expose a working logout control that revokes its session.");
+          }
+          const serviceWorkerPath = path.join(root, "sw.js");
+          if (fs.existsSync(serviceWorkerPath)) {
+            const sw = fs.readFileSync(serviceWorkerPath, "utf8");
+            if (!sw.includes("./core-app-auth.js") || !sw.includes("./core-app-auth.css")) {
+              throw new Error("PWA app shell must cache the CORE auth gate assets.");
+            }
+          }
           const expectedAppId = html.includes("<title>AUDIO MIXER</title>") ? "audio-mixer" : "audionmix";
           if (!html.includes('appId: "' + expectedAppId + '"')) {
             throw new Error("App ID must be fixed to the matching application, not user-controlled.");
