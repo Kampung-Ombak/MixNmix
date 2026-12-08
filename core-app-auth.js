@@ -45,6 +45,7 @@
     box.hidden = !value;
   };
   const showLogin = (text, kind) => {
+    removeSignout();
     root.hidden = false;
     $("#core-app-auth-title").textContent = "Masuk aplikasi";
     $("#core-app-auth-form").hidden = false;
@@ -55,6 +56,7 @@
     document.documentElement.classList.add("core-app-auth-locked");
   };
   const showPending = (text) => {
+    removeSignout();
     root.hidden = false;
     $("#core-app-auth-title").textContent = "Menunggu persetujuan";
     $("#core-app-auth-form").hidden = true;
@@ -64,6 +66,7 @@
     document.documentElement.classList.add("core-app-auth-locked");
   };
   const showFailure = (text) => {
+    removeSignout();
     root.hidden = false;
     $("#core-app-auth-title").textContent = "Akses belum tersedia";
     $("#core-app-auth-form").hidden = true;
@@ -78,11 +81,31 @@
   let activeMember = null;
   let currentUid = "";
   let busy = false;
+  let signoutButton = null;
+
+  function removeSignout() {
+    if (signoutButton) {
+      signoutButton.remove();
+      signoutButton = null;
+    }
+  }
+
+  function attachSignout() {
+    if (signoutButton && signoutButton.isConnected) return;
+    signoutButton = document.createElement("button");
+    signoutButton.type = "button";
+    signoutButton.className = "core-app-auth-signout";
+    signoutButton.textContent = "Keluar";
+    signoutButton.setAttribute("aria-label", "Keluar dari aplikasi");
+    signoutButton.addEventListener("click", logout);
+    document.body.appendChild(signoutButton);
+  }
 
   function unlock(member) {
     activeMember = member || null;
     root.hidden = true;
     document.documentElement.classList.remove("core-app-auth-loading", "core-app-auth-locked");
+    attachSignout();
     window.dispatchEvent(new CustomEvent("SONGNMFY:app-session-ready", {
       detail: { appId, member: activeMember }
     }));
@@ -190,6 +213,7 @@
   }
 
   async function logout() {
+    removeSignout();
     const token = appSessionToken;
     appSessionToken = "";
     activeMember = null;
