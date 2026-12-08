@@ -318,6 +318,7 @@
       } else if (data.type === "SONGNMFY_SSO_LOGOUT") {
         await logout();
         root.hidden = true;
+        window.parent.postMessage({ type: "SONGNMFY_APP_SESSION_LOGGED_OUT", appId }, SONGNMFY_PARENT_ORIGIN);
       }
     });
     // A ready signal is sent only to the exact authenticated SONGNMFY Preview origin.
