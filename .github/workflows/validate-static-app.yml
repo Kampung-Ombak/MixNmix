@@ -59,6 +59,7 @@ jobs:
               !authCode.includes('SONGNMFY_SSO_LOGOUT')) {
             throw new Error("Single-login SSO must validate the exact SONGNMFY parent origin/source and support token/logout messages.");
           }
+          console.log("PASS: strict single-login SSO origin, source, app ID, and logout guards.");
           const expectedAppId = html.includes("<title>AUDIO MIXER</title>") ? "audio-mixer" : "audionmix";
           if (!html.includes('appId: "' + expectedAppId + '"')) {
             throw new Error("App ID must be fixed to the matching application, not user-controlled.");
