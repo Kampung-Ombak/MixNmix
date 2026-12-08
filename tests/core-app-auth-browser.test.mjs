@@ -106,11 +106,12 @@ test("real CORE child auth client: SSO, authorized file import, send policy, and
 
     await page.goto(PARENT_ORIGIN + "/", { waitUntil: "domcontentloaded" });
     const childFrame = await page.waitForEvent("framenavigated", frame => frame.url().startsWith(CHILD_ORIGIN));
-    await childFrame.waitForFunction(() => document.body.dataset.session === "ready", null, { timeout: 10000 }).catch(async error => {
+    await childFrame.waitForFunction(() => window.SONGNMFYCoreAppSession?.isAuthenticated() === true, null, { timeout: 10000 }).catch(async error => {
       const childState = await childFrame.evaluate(() => ({
         title: document.querySelector("#core-app-auth-title")?.textContent || "",
         message: document.querySelector("#core-app-auth-message")?.textContent || "",
         hidden: document.getElementById("core-app-auth-root")?.hidden,
+        authenticated: window.SONGNMFYCoreAppSession?.isAuthenticated() === true,
         origin: location.origin,
         lastParentMessage: document.body.dataset.lastParentMessage || "",
         lastParentOrigin: document.body.dataset.lastParentOrigin || "",
