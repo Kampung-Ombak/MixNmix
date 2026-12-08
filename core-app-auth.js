@@ -86,6 +86,9 @@
     window.dispatchEvent(new CustomEvent("SONGNMFY:app-session-ready", {
       detail: { appId, member: activeMember }
     }));
+    if (window.parent !== window) {
+      window.parent.postMessage({ type: "SONGNMFY_APP_SESSION_READY", appId }, SONGNMFY_PARENT_ORIGIN);
+    }
   }
 
   function readableError(code) {
