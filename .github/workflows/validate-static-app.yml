@@ -46,13 +46,13 @@ jobs:
           if (/localStorage|sessionStorage/.test(authCode)) {
             throw new Error("CORE app-session bearer token must not be persisted in browser storage.");
           }
-          if (!authCode.includes('credentials, "omit"') && !/credentials:\\s*"omit"/.test(authCode)) {
-            throw new Error("CORE app-session requests must omit browser credentials.");
+          if (!authCode.includes('credentials: "omit"') ||
+              !authCode.includes('redirect: "error"') ||
+              !authCode.includes("/v2/apps/") ||
+              !authCode.includes("appSessionToken")) {
+            throw new Error("CORE app-session isolation and in-memory token invariants are incomplete.");
           }
-          if (!/v2\\/apps\\//.test(authCode) || !authCode.includes("appSessionToken")) {
-            throw new Error("CORE app-session routes or in-memory token are missing.");
-          }
-          const expectedAppId = /<title\\b[^>]*>\\s*AUDIO MIXER\\s*<\\/title>/i.test(html) ? "audio-mixer" : "audionmix";
+          const expectedAppId = html.includes("<title>AUDIO MIXER</title>") ? "audio-mixer" : "audionmix";
           if (!html.includes('appId: "' + expectedAppId + '"')) {
             throw new Error("App ID must be fixed to the matching application, not user-controlled.");
           }
