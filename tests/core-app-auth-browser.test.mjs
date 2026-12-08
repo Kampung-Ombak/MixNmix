@@ -62,8 +62,8 @@ test("real CORE child auth client: SSO, authorized file import, send policy, and
       'document.getElementById(' + JSON.stringify(INPUT_ID) + ').addEventListener("change",event=>{' +
         'document.body.dataset.imported=Array.from(event.target.files).map(file=>file.name).join(",");' +
       '});' +
-      '</script><script>' + authSource.replace(/<\/script/gi, "<\/script") +
-      '</script><script>window.addEventListener("message",event=>{document.body.dataset.lastParentMessage=(event.data||{}).type||"";document.body.dataset.lastParentOrigin=event.origin;document.body.dataset.lastParentSource=event.source===window.parent?"parent":"other";});</script></body></html>'
+      '</script><script>' + authSource +
+      '</script><script>window.addEventListener("message",event=>{document.body.dataset.lastParentMessage=(event.data||{}).type||"";document.body.dataset.lastParentOrigin=event.origin;document.body.dataset.lastParentSource=event.source===window.parent?"parent":"other";});</script></body></html>';
 
     await page.route(PARENT_ORIGIN + "/**", route => route.fulfill({
       status: 200, contentType: "text/html", body: parentHtml
