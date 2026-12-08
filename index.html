@@ -542,9 +542,15 @@
         function handleFiles(files) {
             if (!files || files.length === 0 || isBatchExporting) return;
             let added = 0;
+            const projectContext = window.SONGNMFYStudioHandoff?.getCurrentImportContext?.() || null;
             Array.from(files).forEach(file => {
                 if (!isAudioFile(file)) return;
-                audioQueue.push({ file, status: 'queued' });
+                audioQueue.push({ file, status: 'queued', projectContext });
+                if (projectContext) {
+                    window.SONGNMFYStudioHandoff?.recordEvent?.("queue_added", projectContext, {
+                        fileName: file.name, mimeType: file.type, byteSize: file.size
+                    });
+                }
                 added++;
             });
 
@@ -1911,6 +1917,11 @@
                 for (let i = 0; i < jobs.length; i++) {
                     const job = jobs[i];
                     job.status = 'processing';
+                    if (job.projectContext) {
+                        window.SONGNMFYStudioHandoff?.recordEvent?.("mastering_started", job.projectContext, {
+                            inputFileName: job.file.name, byteSize: job.file.size, outputFormat: settings.format
+                        });
+                    }
                     renderQueueList();
                     const shortName = job.file.name.length > 36 ? job.file.name.slice(0, 33) + '...' : job.file.name;
                     trackStatusEl.textContent = `EKSPOR ${i + 1}/${jobs.length}: ${shortName}`;
@@ -1947,10 +1958,16 @@
                             try {
                                 const handoffType = blob.type || (settings.format === 'mp3' ? 'audio/mpeg' : 'audio/wav');
                                 const handoffFile = new File([blob], outputName, { type: handoffType });
-                                window.SONGNMFYStudioHandoff.sendFiles('audionmix', [handoffFile]);
+                                window.SONGNMFYStudioHandoff.sendFiles('audionmix', [handoffFile], job.projectContext);
                             } catch (handoffError) {
                                 console.warn('Handoff ke AUDIONMIX tidak tersedia; ekspor lokal tetap berhasil.', handoffError);
                             }
+                        }
+                        if (job.projectContext) {
+                            window.SONGNMFYStudioHandoff?.recordEvent?.("mastering_completed", job.projectContext, {
+                                inputFileName: job.file.name, outputFileName: outputName,
+                                mimeType: handoffType, byteSize: blob.size, outputFormat: settings.format
+                            });
                         }
                         job.status = 'done';
                         renderQueueList();
@@ -1958,6 +1975,11 @@
                     } catch (err) {
                         if (progressTimer) clearInterval(progressTimer);
                         console.error(`Gagal mengekspor ${job.file.name}:`, err);
+                        if (job.projectContext) {
+                            window.SONGNMFYStudioHandoff?.recordEvent?.("mastering_failed", job.projectContext, {
+                                inputFileName: job.file.name, errorCode: String(err?.name || "EXPORT_ERROR").slice(0, 80)
+                            });
+                        }
                         job.status = 'error';
                         failures.push(job.file.name);
                         renderQueueList();
