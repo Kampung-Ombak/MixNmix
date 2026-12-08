@@ -71,6 +71,6 @@ CORE memiliki draft kontrak metadata handoff dan client sesi app-scoped. Belum a
 - Branch: `docs/project-handoff-status`.
 - Perubahan: menambahkan dokumen ini berdasarkan audit read-only main.
 - Kode aplikasi: tidak diubah.
-- Pengujian: menunggu CI PR untuk file dokumentasi.
+- Pengujian: GitHub Actions [run 48040983437](https://github.com/Kampung-Ombak/MixNmix/actions/runs/48040983437) completed/success pada commit `36af3449e35399f65bbce49d2b4a676f064c2b28`; 6 inline script blocks dan pemeriksaan asset entry lulus. Ini static validation, bukan tes playback/audio runtime.
 - Deployment: tidak dilakukan; PR belum digabung.
 - Risiko tersisa: belum ada browser runtime/audio regression test pada audit ini; integrasi akun dan storage belum aktif.
