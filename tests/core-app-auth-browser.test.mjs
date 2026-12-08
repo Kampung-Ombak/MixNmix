@@ -22,6 +22,8 @@ test("real CORE child auth client: SSO, authorized file import, send policy, and
     const context = await browser.newContext();
     const page = await context.newPage();
     page.on("dialog", dialog => dialog.accept());
+    page.on("console", message => console.log("[browser:" + message.type() + "] " + message.text()));
+    page.on("pageerror", error => console.log("[browser:pageerror] " + error.message));
 
     const parentHtml = '<!doctype html><html><head><meta charset="utf-8"><title>SSO parent fixture</title>' +
       '<script>' +
@@ -102,7 +104,20 @@ test("real CORE child auth client: SSO, authorized file import, send policy, and
 
     await page.goto(PARENT_ORIGIN + "/", { waitUntil: "domcontentloaded" });
     const childFrame = await page.waitForEvent("framenavigated", frame => frame.url().startsWith(CHILD_ORIGIN));
-    await childFrame.waitForFunction(() => document.body.dataset.session === "ready");
+    await childFrame.waitForFunction(() => document.body.dataset.session === "ready", null, { timeout: 10000 }).catch(async error => {
+      const childState = await childFrame.evaluate(() => ({
+        title: document.querySelector("#core-app-auth-title")?.textContent || "",
+        message: document.querySelector("#core-app-auth-message")?.textContent || "",
+        hidden: document.getElementById("core-app-auth-root")?.hidden,
+        origin: location.origin
+      }));
+      const parentState = await page.evaluate(() => ({
+        lastMessage: document.body.dataset.lastMessage || "",
+        lastOrigin: document.body.dataset.lastOrigin || "",
+        session: document.body.dataset.session || ""
+      }));
+      throw new Error("Child SSO did not complete: " + JSON.stringify({ childState, parentState, cause: error.message }));
+    });
     await childFrame.waitForFunction(() => document.body.dataset.imported === "parent-import.wav");
     assert.equal(await childFrame.locator("#" + INPUT_ID).evaluate(input => input.files.length), 1,
       "authorized handoff should populate the real child auth client's configured file input");
