@@ -302,9 +302,39 @@
   const SONGNMFY_PARENT_ORIGIN = "https://feat-songnmfy-core-session-c.songnmfy-production.pages.dev";
   const embeddedInSongnmfy = window.parent !== window;
   const HANDOFF_MAX_BYTES = 100 * 1024 * 1024;
+  const PROJECT_CONTEXT_SCHEMA = "songnmfy-studio-project-context-v1";
+  const STUDIO_EVENT_TYPES = new Set([
+    "handoff_imported", "queue_added", "mastering_started", "mastering_completed",
+    "mastering_failed", "render_started", "render_completed", "render_failed"
+  ]);
+  let currentImportContext = null;
   const handoffTargets = appId === "audio-mixer" ? new Set(["audionmix"]) : new Set();
   const handoffSources = appId === "audio-mixer" ? new Set(["songnmfy"]) : new Set(["audio-mixer"]);
   const handoffInputId = appId === "audio-mixer" ? "audio-file" : "audioInput";
+
+  function normalizeProjectContext(value) {
+    if (!value || typeof value !== "object" || value.schema !== PROJECT_CONTEXT_SCHEMA) return null;
+    const projectId = String(value.projectId || "");
+    const proofId = String(value.proofId || "");
+    const trackId = String(value.trackId || "");
+    if (!/^SNF-[0-9]{8}-[A-F0-9]{8}$/.test(projectId) || proofId !== projectId ||
+        !trackId || trackId.length > 200) return null;
+    return { schema: PROJECT_CONTEXT_SCHEMA, projectId, proofId, trackId };
+  }
+
+  function recordProcessEvent(eventType, projectContext, details = {}) {
+    const context = normalizeProjectContext(projectContext);
+    const type = String(eventType || "");
+    if (!embeddedInSongnmfy || !appSessionToken || !context || !STUDIO_EVENT_TYPES.has(type)) return false;
+    window.parent.postMessage({
+      type: "SONGNMFY_STUDIO_PROCESS_EVENT",
+      appId,
+      projectContext: context,
+      eventType: type,
+      details: details && typeof details === "object" ? details : {}
+    }, SONGNMFY_PARENT_ORIGIN);
+    return true;
+  }
 
   function isValidHandoffFiles(files) {
     if (!Array.isArray(files) || files.length < 1 || files.length > 20) return false;
@@ -330,22 +360,45 @@
       window.alert("Kolom impor audio tidak ditemukan. Silakan impor file secara manual.");
       return;
     }
+    const projectContext = normalizeProjectContext(data.projectContext);
+    const previousContext = currentImportContext;
     try {
+      currentImportContext = projectContext;
       const transfer = new DataTransfer();
       files.forEach(file => transfer.items.add(file));
       input.files = transfer.files;
       input.dispatchEvent(new Event("change", { bubbles: true }));
+      if (projectContext) {
+        recordProcessEvent("handoff_imported", projectContext, {
+          sourceAppId: String(data.sourceAppId || ""),
+          queueCount: files.length
+        });
+      }
     } catch (_) {
       window.alert("Browser tidak mendukung impor langsung. Silakan gunakan impor manual.");
+    } finally {
+      currentImportContext = previousContext;
     }
   }
 
   window.SONGNMFYStudioHandoff = Object.freeze({
-    sendFiles(targetAppId, files) {
+    getCurrentImportContext() {
+      return currentImportContext;
+    },
+    recordEvent(eventType, projectContext, details = {}) {
+      return recordProcessEvent(eventType, projectContext, details);
+    },
+    sendFiles(targetAppId, files, projectContext = null) {
       const target = String(targetAppId || "");
       const selected = Array.from(files || []);
       if (!embeddedInSongnmfy || !appSessionToken || !handoffTargets.has(target) || !isValidHandoffFiles(selected)) return false;
-      window.parent.postMessage({ type: "SONGNMFY_FILE_HANDOFF_SEND", appId, targetAppId: target, files: selected }, SONGNMFY_PARENT_ORIGIN);
+      window.parent.postMessage({
+        type: "SONGNMFY_FILE_HANDOFF_SEND",
+        appId,
+        targetAppId: target,
+        projectContext: normalizeProjectContext(projectContext),
+        files: selected
+      }, SONGNMFY_PARENT_ORIGIN);
       return true;
     }
   });
