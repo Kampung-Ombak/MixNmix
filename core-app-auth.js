@@ -317,7 +317,7 @@
     const projectId = String(value.projectId || "");
     const proofId = String(value.proofId || "");
     const trackId = String(value.trackId || "");
-    if (!/^SNF-[0-9]{8}-[A-F0-9]{8}$/.test(projectId) || proofId !== projectId ||
+    if (!/^SNF-(?:[0-9]{8}|UNDATED)-[A-F0-9]{8}$/.test(projectId) || proofId !== projectId ||
         !trackId || trackId.length > 200) return null;
     return { schema: PROJECT_CONTEXT_SCHEMA, projectId, proofId, trackId };
   }
