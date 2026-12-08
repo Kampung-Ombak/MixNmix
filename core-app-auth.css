@@ -130,3 +130,25 @@ html.core-app-auth-locked body > *:not(#core-app-auth-root) {
   margin: 19px 0 0;
   font-size: 11px;
 }
+
+
+#core-app-auth-root ~ .core-app-auth-signout,
+.core-app-auth-signout {
+  position: fixed !important;
+  z-index: 2147483000 !important;
+  top: 14px !important;
+  right: 14px !important;
+  min-height: 36px !important;
+  padding: 8px 13px !important;
+  border: 1px solid rgba(248, 113, 113, .55) !important;
+  border-radius: 9px !important;
+  background: rgba(65, 17, 30, .92) !important;
+  color: #fee2e2 !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .3) !important;
+  cursor: pointer !important;
+  font: 700 12px/1 Inter, "Plus Jakarta Sans", Arial, sans-serif !important;
+}
+.core-app-auth-signout:hover {
+  background: rgba(127, 29, 29, .96) !important;
+  border-color: rgba(252, 165, 165, .8) !important;
+}
