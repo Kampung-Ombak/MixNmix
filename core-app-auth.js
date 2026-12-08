@@ -231,7 +231,10 @@
     try {
       if (!firebase.apps.length) firebase.initializeApp(config.firebase);
       firebaseAuth = firebase.auth();
-      firebaseAuth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(() => {});
+      const authPersistence = window.parent !== window
+        ? firebase.auth.Auth.Persistence.NONE
+        : firebase.auth.Auth.Persistence.LOCAL;
+      firebaseAuth.setPersistence(authPersistence).catch(() => {});
     } catch (_) {
       showFailure("Konfigurasi Firebase tidak valid. Halaman tetap dikunci.");
       return;
