@@ -302,6 +302,9 @@
   if (embeddedInSongnmfy) {
     window.addEventListener("message", async (event) => {
       if (event.origin !== SONGNMFY_PARENT_ORIGIN || event.source !== window.parent) return;
+      if (config.expectedOrigin !== window.location.origin ||
+          !allowedApps.has(appId) ||
+          !workerUrl.startsWith("https://")) return;
       const data = event.data || {};
       if (data.appId !== appId) return;
       if (data.type === "SONGNMFY_SSO_TOKEN") {
