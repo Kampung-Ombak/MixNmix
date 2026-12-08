@@ -301,6 +301,53 @@
 
   const SONGNMFY_PARENT_ORIGIN = "https://feat-songnmfy-core-session-c.songnmfy-production.pages.dev";
   const embeddedInSongnmfy = window.parent !== window;
+  const HANDOFF_MAX_BYTES = 100 * 1024 * 1024;
+  const handoffTargets = appId === "audio-mixer" ? new Set(["audionmix"]) : new Set(["audio-mixer"]);
+  const handoffInputId = appId === "audio-mixer" ? "audio-file" : "audioInput";
+
+  function isValidHandoffFiles(files) {
+    if (!Array.isArray(files) || files.length < 1 || files.length > 20) return false;
+    let total = 0;
+    for (const file of files) {
+      if (!file || Object.prototype.toString.call(file) !== "[object File]" ||
+          typeof file.name !== "string" || typeof file.size !== "number" ||
+          typeof file.type !== "string" ||
+          (!/^audio\\//i.test(file.type) && !/\\.(mp3|wav|ogg|m4a|aac|flac|opus|aiff?)$/i.test(file.name))) return false;
+      total += file.size;
+      if (total > HANDOFF_MAX_BYTES) return false;
+    }
+    return true;
+  }
+
+  function acceptHandoff(data) {
+    if (!appSessionToken || !handoffTargets.has(String(data.sourceAppId || "")) || !isValidHandoffFiles(data.files)) return;
+    const files = data.files;
+    const summary = files.map(file => file.name + " (" + (file.size / 1048576).toFixed(1) + " MB)").join("\\n");
+    if (!window.confirm("Impor " + files.length + " file audio dari " + data.sourceAppId + "?\\n\\n" + summary + "\\n\\nFile akan ditambahkan tanpa menghapus file yang sudah ada.")) return;
+    const input = document.getElementById(handoffInputId);
+    if (!input) {
+      window.alert("Kolom impor audio tidak ditemukan. Silakan impor file secara manual.");
+      return;
+    }
+    try {
+      const transfer = new DataTransfer();
+      files.forEach(file => transfer.items.add(file));
+      input.files = transfer.files;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    } catch (_) {
+      window.alert("Browser tidak mendukung impor langsung. Silakan gunakan impor manual.");
+    }
+  }
+
+  window.SONGNMFYStudioHandoff = Object.freeze({
+    sendFiles(targetAppId, files) {
+      const target = String(targetAppId || "");
+      const selected = Array.from(files || []);
+      if (!embeddedInSongnmfy || !appSessionToken || !handoffTargets.has(target) || !isValidHandoffFiles(selected)) return false;
+      window.parent.postMessage({ type: "SONGNMFY_FILE_HANDOFF_SEND", appId, targetAppId: target, files: selected }, SONGNMFY_PARENT_ORIGIN);
+      return true;
+    }
+  });
 
   if (embeddedInSongnmfy) {
     window.addEventListener("message", async (event) => {
@@ -322,6 +369,8 @@
         await logout();
         root.hidden = true;
         window.parent.postMessage({ type: "SONGNMFY_APP_SESSION_LOGGED_OUT", appId }, SONGNMFY_PARENT_ORIGIN);
+      } else if (data.type === "SONGNMFY_FILE_HANDOFF_RECEIVE" && data.appId === appId) {
+        acceptHandoff(data);
       }
     });
     // A ready signal is sent only to the exact authenticated SONGNMFY Preview origin.
