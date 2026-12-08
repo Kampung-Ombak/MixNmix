@@ -2,9 +2,9 @@ name: Validate Static App
 
 on:
   push:
-    branches: [main]
+    branches: [main, preview/cloudflare-pages-origin]
   pull_request:
-    branches: [main]
+    branches: [main, preview/cloudflare-pages-origin]
   workflow_dispatch:
 
 permissions:
