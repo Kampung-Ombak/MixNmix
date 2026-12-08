@@ -1,0 +1,137 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { test } from "node:test";
+import { chromium } from "playwright";
+
+const APP_ID = "audio-mixer";
+const INPUT_ID = "audio-file";
+const VALID_SOURCE = "songnmfy";
+const SEND_TARGET = "audionmix";
+const EXPECT_SEND = true;
+const PARENT_ORIGIN = "https://feat-songnmfy-core-session-c.songnmfy-production.pages.dev";
+const MIXER_ORIGIN = "https://songnmfy-audio-mixer-preview.pages.dev";
+const AUDIONMIX_ORIGIN = "https://songnmfy-audionmix-preview.pages.dev";
+const CHILD_ORIGIN = APP_ID === "audio-mixer" ? MIXER_ORIGIN : AUDIONMIX_ORIGIN;
+const WORKER_ORIGIN = "https://songnmfy-core-auth-preview-songnmfy-backend.ocak-fn22.workers.dev";
+const authSource = fs.readFileSync(new URL("../core-app-auth.js", import.meta.url), "utf8");
+
+test("real CORE child auth client: SSO, authorized file import, send policy, and logout", async () => {
+  const browser = await chromium.launch({ headless: true });
+  let logoutRequests = 0;
+  try {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    page.on("dialog", dialog => dialog.accept());
+
+    const parentHtml = '<!doctype html><html><head><meta charset="utf-8"><title>SSO parent fixture</title>' +
+      '<script>' +
+      'const PARENT_ORIGIN=' + JSON.stringify(PARENT_ORIGIN) + ';' +
+      'const CHILD_ORIGIN=' + JSON.stringify(CHILD_ORIGIN) + ';' +
+      'const APP_ID=' + JSON.stringify(APP_ID) + ';' +
+      'function child(){return document.getElementById("child").contentWindow;}' +
+      'window.addEventListener("message",event=>{' +
+        'if(event.origin!==CHILD_ORIGIN||event.source!==child())return;' +
+        'const data=event.data||{};' +
+        'if(data.type==="SONGNMFY_SSO_READY"&&data.appId===APP_ID){' +
+          'child().postMessage({type:"SONGNMFY_SSO_TOKEN",appId:APP_ID,firebaseIdToken:"firebase-id-token-".repeat(12)},CHILD_ORIGIN);}' +
+        'if(data.type==="SONGNMFY_APP_SESSION_READY"&&data.appId===APP_ID){' +
+          'document.body.dataset.session="ready";' +
+          'const bad=new File(["bad"],"unauthorized.wav",{type:"audio/wav"});' +
+          'child().postMessage({type:"SONGNMFY_FILE_HANDOFF_RECEIVE",appId:APP_ID,sourceAppId:"unauthorized-app",files:[bad]},CHILD_ORIGIN);' +
+          'const good=new File(["good"],"parent-import.wav",{type:"audio/wav"});' +
+          'child().postMessage({type:"SONGNMFY_FILE_HANDOFF_RECEIVE",appId:APP_ID,sourceAppId:' + JSON.stringify(VALID_SOURCE) + ',files:[good]},CHILD_ORIGIN);}' +
+        'if(data.type==="SONGNMFY_FILE_HANDOFF_SEND"&&data.appId===APP_ID){document.body.dataset.childSent=data.targetAppId;}' +
+        'if(data.type==="SONGNMFY_APP_SESSION_LOGGED_OUT"&&data.appId===APP_ID){document.body.dataset.loggedOut="true";}' +
+      '});</script></head><body><iframe id="child" src="' + CHILD_ORIGIN + '/"></iframe></body></html>';
+
+    const childHtml = '<!doctype html><html><head><meta charset="utf-8"><title>' + APP_ID + '</title></head><body>' +
+      '<input id="' + INPUT_ID + '" type="file" multiple>' +
+      '<script>' +
+      'window.SONGNMFY_CORE_APP_AUTH={' +
+        'appId:' + JSON.stringify(APP_ID) + ',' +
+        'workerUrl:' + JSON.stringify(WORKER_ORIGIN) + ',' +
+        'expectedOrigin:' + JSON.stringify(CHILD_ORIGIN) + ',' +
+        'firebase:{apiKey:"test-only",authDomain:"test.invalid",projectId:"test-only"}};' +
+      'const mockAuth={currentUser:null,setPersistence:async()=>{},onAuthStateChanged(callback){callback(null);return()=>{};},signOut:async()=>{}};' +
+      'function mockFirebaseAuth(){return mockAuth;}' +
+      'mockFirebaseAuth.Auth={Persistence:{NONE:"none",LOCAL:"local"}};' +
+      'window.firebase={apps:[],initializeApp(){this.apps.push({name:"test"});},auth:mockFirebaseAuth};' +
+      'document.getElementById(' + JSON.stringify(INPUT_ID) + ').addEventListener("change",event=>{' +
+        'document.body.dataset.imported=Array.from(event.target.files).map(file=>file.name).join(",");' +
+      '});' +
+      '</script><script>' + authSource.replace(/<\/script/gi, "<\\/script") + '</script></body></html>';
+
+    await page.route(PARENT_ORIGIN + "/**", route => route.fulfill({
+      status: 200, contentType: "text/html", body: parentHtml
+    }));
+    await page.route(CHILD_ORIGIN + "/**", route => route.fulfill({
+      status: 200, contentType: "text/html", body: childHtml
+    }));
+    await page.route(WORKER_ORIGIN + "/**", async route => {
+      const request = route.request();
+      const corsHeaders = {
+        "access-control-allow-origin": CHILD_ORIGIN,
+        "access-control-allow-methods": "GET, POST, OPTIONS",
+        "access-control-allow-headers": "Authorization, Content-Type"
+      };
+      if (request.method() === "OPTIONS") {
+        await route.fulfill({ status: 204, headers: corsHeaders });
+        return;
+      }
+      const pathname = new URL(request.url()).pathname;
+      if (pathname.endsWith("/auth/session")) {
+        await route.fulfill({
+          status: 200, contentType: "application/json", headers: corsHeaders,
+          body: JSON.stringify({ appId: APP_ID, sessionToken: "test-app-session-token-".repeat(3) })
+        });
+      } else if (pathname.endsWith("/me")) {
+        await route.fulfill({
+          status: 200, contentType: "application/json", headers: corsHeaders,
+          body: JSON.stringify({ appId: APP_ID, member: { uid: "fixture-member", status: "active" } })
+        });
+      } else if (pathname.endsWith("/auth/logout")) {
+        logoutRequests++;
+        await route.fulfill({
+          status: 200, contentType: "application/json", headers: corsHeaders,
+          body: JSON.stringify({ ok: true })
+        });
+      } else {
+        await route.fulfill({ status: 404, headers: corsHeaders, body: "{}" });
+      }
+    });
+
+    await page.goto(PARENT_ORIGIN + "/", { waitUntil: "domcontentloaded" });
+    const childFrame = await page.waitForEvent("framenavigated", frame => frame.url().startsWith(CHILD_ORIGIN));
+    await childFrame.waitForFunction(() => document.body.dataset.session === "ready");
+    await childFrame.waitForFunction(() => document.body.dataset.imported === "parent-import.wav");
+    assert.equal(await childFrame.locator("#" + INPUT_ID).evaluate(input => input.files.length), 1,
+      "authorized handoff should populate the real child auth client's configured file input");
+    assert.equal(await childFrame.locator("body").getAttribute("data-imported"), "parent-import.wav",
+      "receiver should dispatch the input change event");
+    assert.equal(await childFrame.evaluate(() => window.SONGNMFYCoreAppSession.isAuthenticated()), true,
+      "child CORE app session should be active only after the mocked /me check");
+
+    const childSendResult = await childFrame.evaluate(({ target }) => {
+      const file = new File(["child output"], "child-output.wav", { type: "audio/wav" });
+      return window.SONGNMFYStudioHandoff.sendFiles(target, [file]);
+    }, { target: SEND_TARGET });
+    assert.equal(childSendResult, EXPECT_SEND, "child send policy should match its configured app role");
+    if (EXPECT_SEND) {
+      await page.waitForFunction(expected => document.body.dataset.childSent === expected, SEND_TARGET);
+    } else {
+      assert.equal(await page.locator("body").getAttribute("data-child-sent"), null,
+        "AUDIONMIX must not send files onward");
+    }
+
+    await page.evaluate(({ appId, origin }) => {
+      document.getElementById("child").contentWindow.postMessage(
+        { type: "SONGNMFY_SSO_LOGOUT", appId }, origin
+      );
+    }, { appId: APP_ID, origin: CHILD_ORIGIN });
+    await page.waitForFunction(() => document.body.dataset.loggedOut === "true");
+    assert.equal(logoutRequests, 1, "logout should revoke the in-memory CORE app session");
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
