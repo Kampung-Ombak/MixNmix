@@ -2,9 +2,9 @@ name: Validate Static App
 
 on:
   push:
-    branches: [main]
+    branches: [main, preview/cloudflare-pages-origin]
   pull_request:
-    branches: [main]
+    branches: [main, preview/cloudflare-pages-origin]
   workflow_dispatch:
 
 permissions:
@@ -23,6 +23,12 @@ jobs:
         with:
           node-version: 22
 
+      - name: Validate CORE app auth behavior
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tests/core-app-auth.test.cjs
+
       - name: Validate inline JavaScript and local entry assets
         shell: bash
         run: |
@@ -37,6 +43,40 @@ jobs:
           if (!fs.existsSync(htmlPath)) throw new Error("Missing root index.html");
           const html = fs.readFileSync(htmlPath, "utf8");
           if (!/<title\b[^>]*>\s*[^<]+<\/title>/i.test(html)) throw new Error("HTML title is missing");
+
+          const authPath = path.join(root, "core-app-auth.js");
+          if (!fs.existsSync(authPath)) throw new Error("Missing CORE app auth client");
+          const authCode = fs.readFileSync(authPath, "utf8");
+          const authCheck = spawnSync(process.execPath, ["--check", authPath], { encoding: "utf8" });
+          if (authCheck.status !== 0) throw new Error("CORE app auth syntax failed: " + (authCheck.stderr || authCheck.stdout));
+          if (/localStorage|sessionStorage/.test(authCode)) {
+            throw new Error("CORE app-session bearer token must not be persisted in browser storage.");
+          }
+          if (!authCode.includes('credentials: "omit"') ||
+              !authCode.includes('redirect: "error"') ||
+              !authCode.includes("/v2/apps/") ||
+              !authCode.includes("appSessionToken")) {
+            throw new Error("CORE app-session isolation and in-memory token invariants are incomplete.");
+          }
+          if (!authCode.includes("core-app-auth-signout") ||
+              !authCode.includes('addEventListener("click", logout)')) {
+            throw new Error("CORE app must expose a working logout control that revokes its session.");
+          }
+          if (!authCode.includes("auth/unauthorized-domain") ||
+              !authCode.includes("Authorized domains Firebase")) {
+            throw new Error("Firebase Preview domain authorization errors must be actionable.");
+          }
+          const serviceWorkerPath = path.join(root, "sw.js");
+          if (fs.existsSync(serviceWorkerPath)) {
+            const sw = fs.readFileSync(serviceWorkerPath, "utf8");
+            if (!sw.includes("./core-app-auth.js") || !sw.includes("./core-app-auth.css")) {
+              throw new Error("PWA app shell must cache the CORE auth gate assets.");
+            }
+          }
+          const expectedAppId = html.includes("<title>AUDIO MIXER</title>") ? "audio-mixer" : "audionmix";
+          if (!html.includes('appId: "' + expectedAppId + '"')) {
+            throw new Error("App ID must be fixed to the matching application, not user-controlled.");
+          }
 
           const temp = fs.mkdtempSync(path.join(os.tmpdir(), "static-app-check-"));
           let inlineCount = 0;
