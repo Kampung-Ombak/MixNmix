@@ -31,7 +31,7 @@ test("real CORE child auth client: SSO, authorized file import, send policy, and
       'const CHILD_ORIGIN=' + JSON.stringify(CHILD_ORIGIN) + ';' +
       'const APP_ID=' + JSON.stringify(APP_ID) + ';' +
       'function child(){return document.getElementById("child").contentWindow;}' +
-      'window.addEventListener("message",event=>{' +
+      'window.addEventListener("message",event=>{document.body.dataset.lastMessage=(event.data||{}).type||"";document.body.dataset.lastOrigin=event.origin;' +
         'if(event.origin!==CHILD_ORIGIN||event.source!==child())return;' +
         'const data=event.data||{};' +
         'if(data.type==="SONGNMFY_SSO_READY"&&data.appId===APP_ID){' +
