@@ -274,7 +274,11 @@
           ? "Email atau password tidak sesuai."
           : code === "auth/too-many-requests"
             ? "Terlalu banyak percobaan. Coba lagi nanti."
-            : "Login Firebase gagal. Periksa koneksi dan informasi akun.";
+            : code === "auth/unauthorized-domain"
+              ? "Domain Preview belum diizinkan pada Authorized domains Firebase. Aplikasi tetap terkunci sampai domain diizinkan."
+              : code === "auth/api-key-not-valid"
+                ? "Firebase menolak konfigurasi API aplikasi. Aplikasi tetap terkunci."
+                : "Login Firebase gagal. Periksa koneksi dan informasi akun.";
         message(friendly, "error");
       } finally {
         $("#core-app-auth-submit").disabled = false;
