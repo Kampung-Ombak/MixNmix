@@ -21,7 +21,8 @@ test("real CORE child auth client: SSO, authorized file import, send policy, and
   try {
     const context = await browser.newContext();
     const page = await context.newPage();
-    page.on("dialog", dialog => dialog.accept());
+    let dialogCount = 0;
+    page.on("dialog", dialog => { dialogCount++; console.log("[browser:dialog] " + dialog.message()); void dialog.accept(); });
     page.on("console", message => console.log("[browser:" + message.type() + "] " + message.text()));
     page.on("pageerror", error => console.log("[browser:pageerror] " + error.message));
 
@@ -61,7 +62,8 @@ test("real CORE child auth client: SSO, authorized file import, send policy, and
       'document.getElementById(' + JSON.stringify(INPUT_ID) + ').addEventListener("change",event=>{' +
         'document.body.dataset.imported=Array.from(event.target.files).map(file=>file.name).join(",");' +
       '});' +
-      '</script><script>' + authSource.replace(/<\/script/gi, "<\\/script") + '</script></body></html>';
+      '</script><script>' + authSource.replace(/<\/script/gi, "<\/script") +
+      '</script><script>window.addEventListener("message",event=>{document.body.dataset.lastParentMessage=(event.data||{}).type||"";document.body.dataset.lastParentOrigin=event.origin;document.body.dataset.lastParentSource=event.source===window.parent?"parent":"other";});</script></body></html>'
 
     await page.route(PARENT_ORIGIN + "/**", route => route.fulfill({
       status: 200, contentType: "text/html", body: parentHtml
@@ -109,14 +111,17 @@ test("real CORE child auth client: SSO, authorized file import, send policy, and
         title: document.querySelector("#core-app-auth-title")?.textContent || "",
         message: document.querySelector("#core-app-auth-message")?.textContent || "",
         hidden: document.getElementById("core-app-auth-root")?.hidden,
-        origin: location.origin
+        origin: location.origin,
+        lastParentMessage: document.body.dataset.lastParentMessage || "",
+        lastParentOrigin: document.body.dataset.lastParentOrigin || "",
+        lastParentSource: document.body.dataset.lastParentSource || ""
       }));
       const parentState = await page.evaluate(() => ({
         lastMessage: document.body.dataset.lastMessage || "",
         lastOrigin: document.body.dataset.lastOrigin || "",
         session: document.body.dataset.session || ""
       }));
-      throw new Error("Child SSO did not complete: " + JSON.stringify({ childState, parentState, cause: error.message }));
+      throw new Error("Child SSO did not complete: " + JSON.stringify({ childState, parentState, cause: error.message, dialogCount }));
     });
     await childFrame.waitForFunction(() => document.body.dataset.imported === "parent-import.wav");
     assert.equal(await childFrame.locator("#" + INPUT_ID).evaluate(input => input.files.length), 1,
