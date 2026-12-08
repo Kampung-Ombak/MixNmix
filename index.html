@@ -1939,6 +1939,19 @@
 
                         const outputName = makeUniqueFileName(createOutputName(job.file, settings), usedNames);
                         await saveExportedBlob(blob, outputName, directoryHandle);
+                        // Preserve the normal export/download. When embedded in SONGNMFY Studio,
+                        // also pass this completed mastered file to the already-open AUDIONMIX module.
+                        if (window.parent !== window &&
+                            window.SONGNMFYStudioHandoff &&
+                            typeof window.SONGNMFYStudioHandoff.sendFiles === 'function') {
+                            try {
+                                const handoffType = blob.type || (settings.format === 'mp3' ? 'audio/mpeg' : 'audio/wav');
+                                const handoffFile = new File([blob], outputName, { type: handoffType });
+                                window.SONGNMFYStudioHandoff.sendFiles('audionmix', [handoffFile]);
+                            } catch (handoffError) {
+                                console.warn('Handoff ke AUDIONMIX tidak tersedia; ekspor lokal tetap berhasil.', handoffError);
+                            }
+                        }
                         job.status = 'done';
                         renderQueueList();
                         downloadBtn.innerHTML = `<i class="fas fa-check"></i><span>${i + 1}/${jobs.length} • OK</span>`;
