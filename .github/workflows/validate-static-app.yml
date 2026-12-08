@@ -56,6 +56,10 @@ jobs:
               !authCode.includes('addEventListener("click", logout)')) {
             throw new Error("CORE app must expose a working logout control that revokes its session.");
           }
+          if (!authCode.includes("auth/unauthorized-domain") ||
+              !authCode.includes("Authorized domains Firebase")) {
+            throw new Error("Firebase Preview domain authorization errors must be actionable.");
+          }
           const serviceWorkerPath = path.join(root, "sw.js");
           if (fs.existsSync(serviceWorkerPath)) {
             const sw = fs.readFileSync(serviceWorkerPath, "utf8");
