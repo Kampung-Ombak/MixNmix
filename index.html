@@ -4,6 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AUDIO MIXER</title>
+    <script>document.documentElement.classList.add("core-app-auth-loading");</script>
+    <style id="core-app-auth-lock">html.core-app-auth-loading body > *:not(#core-app-auth-root),html.core-app-auth-locked body > *:not(#core-app-auth-root){visibility:hidden!important;pointer-events:none!important}</style>
+    <link rel="stylesheet" href="./core-app-auth.css">
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -2199,5 +2202,24 @@
             window.matchMedia('(display-mode: standalone)').addEventListener?.('change', updateInstallButton);
         })();
     </script>
+
+    <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth-compat.js"></script>
+    <script>
+      window.SONGNMFY_CORE_APP_AUTH = Object.freeze({
+        appId: "audio-mixer",
+        workerUrl: "https://songnmfy-core-auth-preview-songnmfy-backend.ocak-fn22.workers.dev",
+        expectedOrigin: "https://songnmfy-audio-mixer-preview.pages.dev",
+        firebase: Object.freeze({
+          apiKey: "AIzaSyAHqoVoEd5L5tEtbnTi7IrIiD5EUPLDi14",
+          authDomain: "songnmfy-production.firebaseapp.com",
+          projectId: "songnmfy-production",
+          storageBucket: "songnmfy-production.firebasestorage.app",
+          messagingSenderId: "224314159970",
+          appId: "1:224314159970:web:744ae0eda2def7b39a723b"
+        })
+      });
+    </script>
+    <script src="./core-app-auth.js"></script>
 </body>
 </html>

@@ -1,0 +1,291 @@
+(() => {
+  "use strict";
+
+  const config = window.SONGNMFY_CORE_APP_AUTH || {};
+  const appId = String(config.appId || "");
+  const workerUrl = String(config.workerUrl || "").replace(/\/+$/, "");
+  const expectedOrigin = String(config.expectedOrigin || "");
+  const allowedApps = new Set(["audio-mixer", "audionmix"]);
+
+  const root = document.createElement("section");
+  root.id = "core-app-auth-root";
+  root.className = "core-app-auth-root";
+  root.setAttribute("role", "dialog");
+  root.setAttribute("aria-modal", "true");
+  root.setAttribute("aria-labelledby", "core-app-auth-title");
+  root.innerHTML =
+    '<div class="core-app-auth-card">' +
+      '<div class="core-app-auth-brand">SONGNMFY SECURE ACCESS</div>' +
+      '<h1 id="core-app-auth-title">Masuk aplikasi</h1>' +
+      '<p class="core-app-auth-intro">Gunakan akun SONGNMFY yang sudah terdaftar dan disetujui administrator.</p>' +
+      '<div id="core-app-auth-message" class="core-app-auth-message" role="status" aria-live="polite"></div>' +
+      '<form id="core-app-auth-form" autocomplete="on">' +
+        '<label class="core-app-auth-field"><span>Email</span><input id="core-app-auth-email" type="email" autocomplete="username" required maxlength="254"></label>' +
+        '<label class="core-app-auth-field"><span>Password</span><input id="core-app-auth-password" type="password" autocomplete="current-password" required minlength="6" maxlength="128"></label>' +
+        '<button id="core-app-auth-submit" class="core-app-auth-primary" type="submit">Masuk</button>' +
+      '</form>' +
+      '<div id="core-app-auth-pending-actions" class="core-app-auth-actions" hidden>' +
+        '<button id="core-app-auth-retry" class="core-app-auth-secondary" type="button">Periksa persetujuan lagi</button>' +
+        '<button id="core-app-auth-logout" class="core-app-auth-secondary" type="button">Keluar akun</button>' +
+      '</div>' +
+      '<div id="core-app-auth-login-actions" class="core-app-auth-actions" hidden>' +
+        '<button id="core-app-auth-back" class="core-app-auth-secondary" type="button">Kembali ke login</button>' +
+        '<button id="core-app-auth-logout-error" class="core-app-auth-secondary" type="button">Keluar akun</button>' +
+      '</div>' +
+      '<p class="core-app-auth-footnote">Sesi aplikasi diverifikasi oleh SONGNMFY CORE. Token sesi hanya disimpan sementara di memori browser.</p>' +
+    '</div>';
+
+  document.body.insertBefore(root, document.body.firstChild);
+
+  const $ = (selector) => root.querySelector(selector);
+  const message = (value, kind) => {
+    const box = $("#core-app-auth-message");
+    box.textContent = String(value || "");
+    box.dataset.kind = kind || "";
+    box.hidden = !value;
+  };
+  const showLogin = (text, kind) => {
+    root.hidden = false;
+    $("#core-app-auth-title").textContent = "Masuk aplikasi";
+    $("#core-app-auth-form").hidden = false;
+    $("#core-app-auth-pending-actions").hidden = true;
+    $("#core-app-auth-login-actions").hidden = true;
+    $("#core-app-auth-submit").disabled = false;
+    message(text || "", kind || "");
+    document.documentElement.classList.add("core-app-auth-locked");
+  };
+  const showPending = (text) => {
+    root.hidden = false;
+    $("#core-app-auth-title").textContent = "Menunggu persetujuan";
+    $("#core-app-auth-form").hidden = true;
+    $("#core-app-auth-pending-actions").hidden = false;
+    $("#core-app-auth-login-actions").hidden = true;
+    message(text || "Akun Anda belum disetujui administrator.", "pending");
+    document.documentElement.classList.add("core-app-auth-locked");
+  };
+  const showFailure = (text) => {
+    root.hidden = false;
+    $("#core-app-auth-title").textContent = "Akses belum tersedia";
+    $("#core-app-auth-form").hidden = true;
+    $("#core-app-auth-pending-actions").hidden = true;
+    $("#core-app-auth-login-actions").hidden = false;
+    message(text || "Akses aplikasi belum dapat diverifikasi.", "error");
+    document.documentElement.classList.add("core-app-auth-locked");
+  };
+
+  let firebaseAuth = null;
+  let appSessionToken = "";
+  let activeMember = null;
+  let currentUid = "";
+  let busy = false;
+
+  function unlock(member) {
+    activeMember = member || null;
+    root.hidden = true;
+    document.documentElement.classList.remove("core-app-auth-loading", "core-app-auth-locked");
+    window.dispatchEvent(new CustomEvent("SONGNMFY:app-session-ready", {
+      detail: { appId, member: activeMember }
+    }));
+  }
+
+  function readableError(code) {
+    const messages = {
+      REGISTRATION_NOT_OPEN: "Akun Firebase ini belum terdaftar sebagai anggota aplikasi. Hubungi administrator SONGNMFY untuk pendaftaran dan persetujuan.",
+      VERIFIED_IDENTITY_REQUIRED: "Identitas akun belum dapat diverifikasi oleh SONGNMFY.",
+      EMAIL_NOT_VERIFIED: "Akun menunggu pemeriksaan email dan persetujuan administrator.",
+      MEMBER_PENDING: "Pendaftaran diterima. Akun Anda sedang menunggu persetujuan administrator.",
+      MEMBER_REJECTED: "Akses akun ditolak administrator. Hubungi administrator SONGNMFY.",
+      MEMBER_SUSPENDED: "Akses akun sedang ditangguhkan. Hubungi administrator SONGNMFY.",
+      MEMBER_REVOKED: "Akses akun telah dicabut. Hubungi administrator SONGNMFY.",
+      ORIGIN_NOT_ALLOWED: "Alamat Preview aplikasi belum diizinkan oleh Worker. Akses tetap dikunci.",
+      APP_SESSIONS_DISABLED: "Layanan sesi aplikasi belum diaktifkan pada Worker Preview.",
+      TOKEN_VERIFICATION_FAILED: "Firebase tidak dapat memverifikasi akun. Keluar lalu masuk kembali."
+    };
+    return messages[code] || ("Login gagal: " + String(code || "KESALAHAN_TIDAK_DIKETAHUI"));
+  }
+
+  function workerRequest(path, options) {
+    if (!path.startsWith("/v2/apps/" + appId + "/")) {
+      return Promise.reject(new Error("CORE_ROUTE_APP_MISMATCH"));
+    }
+    const headers = new Headers((options && options.headers) || {});
+    if (appSessionToken) headers.set("Authorization", "Bearer " + appSessionToken);
+    return fetch(workerUrl + path, Object.assign({}, options || {}, {
+      headers,
+      cache: "no-store",
+      credentials: "omit",
+      redirect: "error"
+    }));
+  }
+
+  async function exchangeAppSession(user) {
+    if (!user) throw new Error("FIREBASE_USER_REQUIRED");
+    const firebaseIdToken = await user.getIdToken(true);
+    const sessionResponse = await fetch(workerUrl + "/v2/apps/" + appId + "/auth/session", {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + firebaseIdToken,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ deviceLabel: appId + " Preview Browser" }),
+      cache: "no-store",
+      credentials: "omit",
+      redirect: "error"
+    });
+    const sessionData = await sessionResponse.json().catch(() => ({}));
+
+    if (sessionResponse.status === 202 || sessionData.state === "pending") {
+      appSessionToken = "";
+      showPending(sessionData.message || "Akun Anda sedang menunggu persetujuan administrator.");
+      return false;
+    }
+    if (!sessionResponse.ok) {
+      const code = String(sessionData.error || ("HTTP_" + sessionResponse.status));
+      if (code === "MEMBER_PENDING") {
+        showPending(readableError(code));
+        return false;
+      }
+      throw new Error(code);
+    }
+    if (sessionData.appId !== appId ||
+        typeof sessionData.sessionToken !== "string" ||
+        sessionData.sessionToken.length < 32 ||
+        sessionData.sessionToken.length > 200) {
+      throw new Error("CORE_SESSION_RESPONSE_INVALID");
+    }
+
+    const candidateToken = sessionData.sessionToken;
+    const meResponse = await fetch(workerUrl + "/v2/apps/" + appId + "/me", {
+      method: "GET",
+      headers: { "Authorization": "Bearer " + candidateToken },
+      cache: "no-store",
+      credentials: "omit",
+      redirect: "error"
+    });
+    const meData = await meResponse.json().catch(() => ({}));
+    if (!meResponse.ok || meData.appId !== appId || meData.member?.status !== "active") {
+      appSessionToken = "";
+      throw new Error(String(meData.error || "CORE_SESSION_NOT_ACTIVE"));
+    }
+
+    appSessionToken = candidateToken;
+    unlock(meData.member);
+    return true;
+  }
+
+  async function activate(user, force) {
+    if (!user || busy) return;
+    if (!force && currentUid === user.uid && appSessionToken) return;
+    busy = true;
+    currentUid = user.uid;
+    try {
+      showLogin("Memeriksa akun dan persetujuan SONGNMFY...", "loading");
+      await exchangeAppSession(user);
+    } catch (error) {
+      appSessionToken = "";
+      showFailure(readableError(error && error.message));
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function logout() {
+    const token = appSessionToken;
+    appSessionToken = "";
+    activeMember = null;
+    if (token) {
+      try {
+        await fetch(workerUrl + "/v2/apps/" + appId + "/auth/logout", {
+          method: "POST",
+          headers: { "Authorization": "Bearer " + token },
+          cache: "no-store",
+          credentials: "omit",
+          redirect: "error"
+        });
+      } catch (_) {}
+    }
+    try {
+      if (firebaseAuth && firebaseAuth.currentUser) await firebaseAuth.signOut();
+    } catch (_) {}
+    currentUid = "";
+    showLogin("Anda sudah keluar dari aplikasi.", "good");
+  }
+
+  function init() {
+    const validConfig = allowedApps.has(appId) &&
+      workerUrl.startsWith("https://") &&
+      expectedOrigin === window.location.origin;
+
+    if (!validConfig) {
+      showFailure("Konfigurasi aplikasi atau alamat Preview tidak cocok. Halaman tetap dikunci.");
+      return;
+    }
+    if (!window.firebase || !firebase.apps) {
+      showFailure("Firebase SDK tidak berhasil dimuat. Halaman tetap dikunci.");
+      return;
+    }
+    try {
+      if (!firebase.apps.length) firebase.initializeApp(config.firebase);
+      firebaseAuth = firebase.auth();
+      firebaseAuth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(() => {});
+    } catch (_) {
+      showFailure("Konfigurasi Firebase tidak valid. Halaman tetap dikunci.");
+      return;
+    }
+
+    $("#core-app-auth-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (busy) return;
+      const email = $("#core-app-auth-email").value.trim();
+      const password = $("#core-app-auth-password").value;
+      if (!email || !password) return;
+      $("#core-app-auth-submit").disabled = true;
+      message("Memproses login Firebase...", "loading");
+      try {
+        await firebaseAuth.signInWithEmailAndPassword(email, password);
+        if (firebaseAuth.currentUser) await activate(firebaseAuth.currentUser, true);
+      } catch (error) {
+        const code = String(error && error.code || "");
+        const friendly = code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found"
+          ? "Email atau password tidak sesuai."
+          : code === "auth/too-many-requests"
+            ? "Terlalu banyak percobaan. Coba lagi nanti."
+            : "Login Firebase gagal. Periksa koneksi dan informasi akun.";
+        message(friendly, "error");
+      } finally {
+        $("#core-app-auth-submit").disabled = false;
+      }
+    });
+
+    $("#core-app-auth-retry").addEventListener("click", () => {
+      if (firebaseAuth && firebaseAuth.currentUser) activate(firebaseAuth.currentUser, true);
+      else showLogin("Silakan masuk kembali.", "");
+    });
+    $("#core-app-auth-logout").addEventListener("click", logout);
+    $("#core-app-auth-logout-error").addEventListener("click", logout);
+    $("#core-app-auth-back").addEventListener("click", () => {
+      showLogin("Silakan masuk kembali.", "");
+    });
+
+    firebaseAuth.onAuthStateChanged((user) => {
+      if (!user) {
+        appSessionToken = "";
+        activeMember = null;
+        currentUid = "";
+        showLogin("Masuk untuk membuka aplikasi.", "");
+        return;
+      }
+      activate(user, false);
+    });
+  }
+
+  window.SONGNMFYCoreAppSession = Object.freeze({
+    appId,
+    isAuthenticated: () => Boolean(appSessionToken),
+    getMember: () => activeMember,
+    request: workerRequest,
+    logout
+  });
+
+  init();
+})();
