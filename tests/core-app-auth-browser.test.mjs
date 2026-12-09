@@ -24,8 +24,10 @@ test("real CORE child auth client: SSO, authorized file import, send policy, and
     "the SSO bridge must start before the large child engine scripts");
   assert.ok(appHtml.includes("window.SONGNMFYFirebaseReady"),
     "Firebase must load only for standalone mode, not block embedded SSO");
-  assert.doesNotMatch(appHtml, /<script src="https:\/\/www\\.gstatic\\.com\/firebasejs\/13\\.4\\.0\/firebase-(?:app|auth)-compat\\.js"><\/script>/,
-    "embedded pages must not synchronously load a second Firebase SDK");
+  assert.equal(appHtml.includes('<script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js"></script>'), false,
+    "embedded pages must not synchronously load the Firebase app SDK");
+  assert.equal(appHtml.includes('<script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth-compat.js"></script>'), false,
+    "embedded pages must not synchronously load the Firebase auth SDK");
   assert.ok(appHtml.includes("handleFiles(this.files)"), "AUDIO MIXER file input must keep using its existing queue handler");
   assert.ok(appHtml.includes("audioQueue.push({ file, status: 'queued', projectContext });"), "AUDIO MIXER must append imported files with their Project ID to its existing audio queue");
   assert.ok(appHtml.includes('recordEvent?.("mastering_completed", job.projectContext'), "AUDIO MIXER must record the completed mastering step");
