@@ -72,6 +72,18 @@
     message(text || "Akses aplikasi belum dapat diverifikasi.", "error");
     document.documentElement.classList.add("core-app-auth-locked");
   };
+  const showConnecting = () => {
+    root.hidden = false;
+    root.setAttribute("role", "status");
+    root.removeAttribute("aria-modal");
+    $("#core-app-auth-title").textContent = "Menghubungkan ke SONGNMFY";
+    $(".core-app-auth-intro").textContent = "Menyiapkan sesi bersama. Anda tidak perlu login ulang.";
+    $("#core-app-auth-form").hidden = true;
+    $("#core-app-auth-pending-actions").hidden = true;
+    $("#core-app-auth-login-actions").hidden = true;
+    message("Menghubungkan aplikasi…", "loading");
+    document.documentElement.classList.add("core-app-auth-locked");
+  };
 
   let firebaseAuth = null;
   let appSessionToken = "";
@@ -212,7 +224,8 @@
       if (firebaseAuth && firebaseAuth.currentUser) await firebaseAuth.signOut();
     } catch (_) {}
     currentUid = "";
-    showLogin("Anda sudah keluar dari aplikasi.", "good");
+    if (embeddedInSongnmfy) showConnecting();
+    else showLogin("Anda sudah keluar dari aplikasi.", "good");
   }
 
   function init() {
@@ -224,6 +237,8 @@
       showFailure("Konfigurasi aplikasi atau alamat Preview tidak cocok. Halaman tetap dikunci.");
       return;
     }
+    // In the SONGNMFY iframe, show a quiet connection state instead of flashing a second login form.
+    if (embeddedInSongnmfy) showConnecting();
     if (!window.firebase || !firebase.apps) {
       showFailure("Firebase SDK tidak berhasil dimuat. Halaman tetap dikunci.");
       return;
@@ -279,9 +294,8 @@
         appSessionToken = "";
         activeMember = null;
         currentUid = "";
-        if (window.parent !== window) {
-          root.hidden = true;
-          document.documentElement.classList.add("core-app-auth-locked");
+        if (embeddedInSongnmfy) {
+          showConnecting();
         } else {
           showLogin("Masuk untuk membuka aplikasi.", "");
         }
