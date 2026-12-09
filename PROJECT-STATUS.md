@@ -89,3 +89,11 @@ CORE memiliki draft kontrak metadata handoff dan client sesi app-scoped. Belum a
 - Pengujian: GitHub Actions [run 48040983437](https://github.com/Kampung-Ombak/MixNmix/actions/runs/48040983437) completed/success pada commit `36af3449e35399f65bbce49d2b4a676f064c2b28`; 6 inline script blocks dan pemeriksaan asset entry lulus. Ini static validation, bukan tes playback/audio runtime.
 - Deployment: tidak dilakukan; PR belum digabung.
 - Risiko tersisa: belum ada browser runtime/audio regression test pada audit ini; integrasi akun dan storage belum aktif.
+
+## 10 DESEMBER 2026 — ACCEPTANCE MEDIA NYATA: AUDIO MASUK KE ANTREAN MIXER
+
+- Pemilik mengonfirmasi lagu `hatiku` dari Library SONGNMFY muncul di antrean AUDIO MIXER setelah menekan `Unduh` pada SONGNMFY saat menu AUDIO MIXER belum dibuka, kemudian membuka menu AUDIO MIXER. Ini adalah acceptance manual awal untuk penerimaan file melalui handoff otomatis browser-memory; bukan unggah manual.
+- Source Preview Mixer yang diuji tetap branch `feature/songnmfy-single-login-sso-preview`, PR #4 open/draft. Perbaikan event `mastering_completed` dan CI [48327060751](https://github.com/Kampung-Ombak/MixNmix/actions/runs/48327060751) tetap menjadi bukti regresi source sebelumnya.
+- **PASS:** file terlihat di antrean menurut pemilik. **Belum PASS:** playback terdengar, proses mastering, file ekspor MP3/WAV baru, dan pengiriman hasil mastering ke AUDIONMIX.
+- Langkah berikutnya untuk acceptance child ini adalah memutar item antrean `hatiku`; setelah audio dipastikan normal, lakukan mastering/export sekali dan pastikan file hasil terpisah, unduhan lokal tetap tersedia, serta sumber di antrean tidak terhapus/ditimpa.
+- Tidak ada perubahan source, engine Web Audio/Tone, mastering algorithm, export/encoding, repo, konfigurasi, atau Pages deployment saat mencatat acceptance ini.
