@@ -90,8 +90,23 @@
   let activeMember = null;
   let currentUid = "";
   let busy = false;
+  let documentReady = document.readyState !== "loading";
+  let pendingUnlockMember = null;
+
+  document.addEventListener("DOMContentLoaded", () => {
+    documentReady = true;
+    if (pendingUnlockMember) {
+      const member = pendingUnlockMember;
+      pendingUnlockMember = null;
+      unlock(member);
+    }
+  }, { once: true });
 
   function unlock(member) {
+    if (!documentReady) {
+      pendingUnlockMember = member || null;
+      return;
+    }
     activeMember = member || null;
     root.hidden = true;
     document.documentElement.classList.remove("core-app-auth-loading", "core-app-auth-locked");
@@ -205,6 +220,7 @@
     const token = appSessionToken;
     appSessionToken = "";
     activeMember = null;
+    pendingUnlockMember = null;
     if (token) {
       try {
         await fetch(workerUrl + "/v2/apps/" + appId + "/auth/logout", {
