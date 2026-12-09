@@ -1,3 +1,16 @@
+## 9 DESEMBER 2026 — PERBAIKAN EVENT MASTERING COMPLETED AUDIO MIXER
+
+- Audit jalur mastering/export pada branch `feature/songnmfy-single-login-sso-preview` menemukan kesalahan scope JavaScript: `handoffType` dideklarasikan dengan `const` di dalam blok `try` pada kondisi handoff, tetapi dipakai lagi setelah blok itu untuk event `mastering_completed`.
+- Akibatnya, setelah file MP3/WAV selesai dibuat dan ekspor lokal dipicu, pemanggilan event dapat melempar `ReferenceError: handoffType is not defined`; alur catch kemudian dapat menandai job sebagai gagal walaupun file ekspor sudah dibuat.
+- Perbaikan sempit pada `index.html`: deklarasi `handoffType` dipindahkan ke scope job ekspor setelah `saveExportedBlob(...)` dan sebelum gate handoff opsional. `File` untuk AUDIONMIX tetap dibuat hanya saat embedded handoff tersedia; ekspor lokal dan engine pemrosesan tidak diubah.
+- Regression guard ditambahkan ke `tests/core-app-auth-browser.test.mjs`: memastikan MIME type dideklarasikan sebelum gate `window.parent` dan tetap tersedia saat event `mastering_completed` dibuat.
+- Commits: source fix `b772c23f47bfb9624fc82c47c034b286968be26a`; test guard `6ff71f836f182997e8685d8222f779d091be54da`; koreksi regex test `55e236e2723b62616b5884d4261269fee07fe779`.
+- PR AUDIO MIXER #4 tetap open/draft; latest head saat catatan dibuat `55e236e2723b62616b5884d4261269fee07fe779`.
+- CI run [48327060751](https://github.com/Kampung-Ombak/MixNmix/actions/runs/48327060751): **syntax dan static/entry-asset validation lulus**; Playwright browser step masih menunggu Chromium installation pada pemeriksaan terakhir. Belum boleh menyatakan browser test lulus.
+- Preview deploy untuk SHA baru belum dilakukan/diverifikasi. Perubahan Production/GitHub Pages main, AUDIONMIX, SONGNMFY host, CORE/Worker/D1/Firebase, dan shared configuration tidak disentuh.
+- Tidak ada perubahan pada Web Audio/Tone processing, algoritma mastering, trim/BPM/LUFS, queue, encoding MP3/WAV, metadata, dan cara download lokal.
+- Langkah berikutnya: pastikan CI run `48327060751` selesai sukses, deploy hanya AUDIO MIXER Pages Preview, lalu lanjutkan acceptance satu lagu nyata SONGNMFY → AUDIO MIXER → AUDIONMIX. Jangan mengulang SSO/setup akun.
+
 # AUDIO MIXER — PROJECT STATUS & HANDOFF
 
 > Dokumen serah-terima untuk melanjutkan AUDIO MIXER tanpa mengulang audit dari awal.
