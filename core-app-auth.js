@@ -171,21 +171,17 @@
     }
 
     const candidateToken = sessionData.sessionToken;
-    const meResponse = await fetch(workerUrl + "/v2/apps/" + appId + "/me", {
-      method: "GET",
-      headers: { "Authorization": "Bearer " + candidateToken },
-      cache: "no-store",
-      credentials: "omit",
-      redirect: "error"
-    });
-    const meData = await meResponse.json().catch(() => ({}));
-    if (!meResponse.ok || meData.appId !== appId || meData.member?.status !== "active") {
-      appSessionToken = "";
-      throw new Error(String(meData.error || "CORE_SESSION_NOT_ACTIVE"));
+    const member = sessionData.member;
+    // CORE has already verified Firebase, loaded the authoritative D1 member,
+    // enforced active status, and created this app-scoped session before returning 200.
+    // Reuse that verified member payload instead of making a second sequential /me request.
+    if (!member || typeof member.uid !== "string" || member.uid.length < 1 ||
+        member.uid.length > 128 || member.status !== "active") {
+      throw new Error("CORE_SESSION_MEMBER_INVALID");
     }
 
     appSessionToken = candidateToken;
-    unlock(meData.member);
+    unlock(member);
     return true;
   }
 
@@ -196,7 +192,7 @@
     currentUid = user.uid;
     try {
       showLogin("Memeriksa akun dan persetujuan SONGNMFY...", "loading");
-      await exchangeAppSession(await user.getIdToken(true));
+      await exchangeAppSession(await user.getIdToken());
     } catch (error) {
       appSessionToken = "";
       showFailure(readableError(error && error.message));
@@ -228,7 +224,7 @@
     else showLogin("Anda sudah keluar dari aplikasi.", "good");
   }
 
-  function init() {
+  async function init() {
     const validConfig = allowedApps.has(appId) &&
       workerUrl.startsWith("https://") &&
       expectedOrigin === window.location.origin;
@@ -237,8 +233,18 @@
       showFailure("Konfigurasi aplikasi atau alamat Preview tidak cocok. Halaman tetap dikunci.");
       return;
     }
-    // In the SONGNMFY iframe, show a quiet connection state instead of flashing a second login form.
-    if (embeddedInSongnmfy) showConnecting();
+    // Embedded SSO receives the Firebase ID token from the trusted SONGNMFY parent;
+    // loading a second Firebase SDK/auth instance in each child is unnecessary.
+    if (embeddedInSongnmfy) {
+      showConnecting();
+      return;
+    }
+    try {
+      if (window.SONGNMFYFirebaseReady) await window.SONGNMFYFirebaseReady;
+    } catch (_) {
+      showFailure("Firebase SDK tidak berhasil dimuat. Halaman tetap dikunci.");
+      return;
+    }
     if (!window.firebase || !firebase.apps) {
       showFailure("Firebase SDK tidak berhasil dimuat. Halaman tetap dikunci.");
       return;
