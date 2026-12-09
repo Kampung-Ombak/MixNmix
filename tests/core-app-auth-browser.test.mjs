@@ -15,6 +15,9 @@ const CHILD_ORIGIN = APP_ID === "audio-mixer" ? MIXER_ORIGIN : AUDIONMIX_ORIGIN;
 const PROJECT_CONTEXT = {"schema":"songnmfy-studio-project-context-v1","projectId":"SNF-20261209-ABCDEF12","proofId":"SNF-20261209-ABCDEF12","trackId":"fixture-track-123"};
 const WORKER_ORIGIN = "https://songnmfy-core-auth-preview-songnmfy-backend.ocak-fn22.workers.dev";
 const authSource = fs.readFileSync(new URL("../core-app-auth.js", import.meta.url), "utf8");
+assert.match(authSource, /pendingUnlockMember/);
+assert.match(authSource, /documentReady = document\.readyState !== "loading"/);
+assert.match(authSource, /document\.addEventListener\("DOMContentLoaded"/);
 const appHtml = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
 
 test("real CORE child auth client: SSO, authorized file import, send policy, and logout", async () => {
