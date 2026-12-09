@@ -42,7 +42,7 @@ test("real CORE child auth client: SSO, authorized file import, send policy, and
     handoffTypeIndex < handoffGateIndex && handoffGateIndex < masteringEventIndex,
     "the mastered output MIME type must be declared in the export job scope before the optional handoff gate");
   assert.match(appHtml.slice(masteringEventIndex, masteringEventIndex + 700),
-    /mimeType:\\s*handoffType/,
+    /mimeType:\s*handoffType/,
     "the mastering_completed event must read a MIME type that remains in scope after the handoff block");
   const browser = await chromium.launch({ headless: true });
   let logoutRequests = 0;
