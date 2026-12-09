@@ -41,7 +41,7 @@ test("real CORE child auth client: SSO, authorized file import, send policy, and
         'if(event.origin!==CHILD_ORIGIN||event.source!==child())return;' +
         'const data=event.data||{};' +
         'if(data.type==="SONGNMFY_SSO_READY"&&data.appId===APP_ID){' +
-          'child().postMessage({type:"SONGNMFY_SSO_TOKEN",appId:APP_ID,firebaseIdToken:"firebase-id-token-".repeat(12)},CHILD_ORIGIN);}' +
+          'setTimeout(()=>child().postMessage({type:"SONGNMFY_SSO_TOKEN",appId:APP_ID,firebaseIdToken:"firebase-id-token-".repeat(12)},CHILD_ORIGIN),350);}' +
         'if(data.type==="SONGNMFY_APP_SESSION_READY"&&data.appId===APP_ID){' +
           'document.body.dataset.session="ready";' +
           'const bad=new File(["bad"],"unauthorized.wav",{type:"audio/wav"});' +
@@ -113,6 +113,14 @@ test("real CORE child auth client: SSO, authorized file import, send policy, and
 
     await page.goto(PARENT_ORIGIN + "/", { waitUntil: "domcontentloaded" });
     const childFrame = await page.waitForEvent("framenavigated", frame => frame.url().startsWith(CHILD_ORIGIN));
+    await childFrame.waitForFunction(() =>
+      document.querySelector("#core-app-auth-title")?.textContent === "Menghubungkan ke SONGNMFY" &&
+      document.querySelector("#core-app-auth-form")?.hidden === true
+    );
+    assert.equal(await childFrame.locator("#core-app-auth-root").isHidden(), false,
+      "embedded app should show a connection state, not a second login panel");
+    assert.equal(await childFrame.locator("#core-app-auth-form").isHidden(), true,
+      "embedded SSO must not flash the standalone login form while waiting for the parent token");
     await childFrame.waitForFunction(() => window.SONGNMFYCoreAppSession?.isAuthenticated() === true, null, { timeout: 10000 }).catch(async error => {
       const childState = await childFrame.evaluate(() => ({
         title: document.querySelector("#core-app-auth-title")?.textContent || "",
