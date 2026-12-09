@@ -124,3 +124,12 @@ CORE memiliki draft kontrak metadata handoff dan client sesi app-scoped. Belum a
 - Belum diverifikasi dari laporan ini: perbandingan metadata/Project ID, codec/format/ukuran output, bukti sumber tetap utuh setelah ekspor, dan playback/render lanjutan di AUDIONMIX.
 - Tidak ada perubahan source MixNmix, engine Web Audio/Tone, mastering algorithm, queue, encoder/exporter, atau deployment ketika acceptance dicatat.
 - Tahap berikutnya pindah ke AUDIONMIX: periksa file hasil ekspor, playback, lalu render single-track.
+
+
+## ACCEPTANCE SUITE TERBARU: EKSPOR MIXER → AUDIONMIX DAN RENDER LULUS — 10 DESEMBER 2026
+
+- Pemilik mengonfirmasi audio `hatiku` yang diterima melalui Library Mastering SONGNMFY dapat diputar normal di AUDIO MIXER.
+- Pemilik kemudian mengonfirmasi ekspor dari Mixer berhasil dan hasil ekspor tiba di AUDIONMIX. Di AUDIONMIX hasilnya dapat diputar normal; render MP4 dinyatakan OK; screenshot setelah perbaikan v83 membuktikan toast fallback folder terlihat.
+- **PASS manual untuk bagian Mixer:** handoff Mastering dari Library → queue Mixer; playback Mixer; export hasil dan penerimaan oleh AUDIONMIX.
+- Belum ada konfirmasi terpisah bahwa Project ID, semua metadata/event sequence, dan file sumber tetap konsisten/tidak terhapus setelah proses. Hal tersebut menjadi pemeriksaan lanjutan di Production Proof parent; jangan mengubah engine Mixer untuk pemeriksaan metadata.
+- Tidak ada perubahan source, Web Audio/Tone, mastering algorithm, queue, encoder/exporter, atau deployment Mixer saat mencatat acceptance ini. PR #4 masih open/draft; Production tetap tidak disentuh.
