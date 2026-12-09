@@ -158,6 +158,39 @@
     </style>
 </head>
 <body class="min-h-screen flex items-center justify-center p-2 relative overflow-hidden min-w-[850px]" oncontextmenu="return false;">
+    <script>
+      (() => {
+        // Embedded modules receive the Firebase ID token from SONGNMFY and do not
+        // need a second Firebase SDK. Standalone mode loads Firebase on demand.
+        if (window.parent !== window) return;
+        const loadFirebaseScript = (src) => new Promise((resolve, reject) => {
+          const script = document.createElement("script");
+          script.src = src;
+          script.onload = resolve;
+          script.onerror = () => reject(new Error("FIREBASE_SDK_LOAD_FAILED"));
+          document.head.appendChild(script);
+        });
+        window.SONGNMFYFirebaseReady = loadFirebaseScript("https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js")
+          .then(() => loadFirebaseScript("https://www.gstatic.com/firebasejs/13.4.0/firebase-auth-compat.js"));
+      })();
+    </script>
+    <script>
+      window.SONGNMFY_CORE_APP_AUTH = Object.freeze({
+        appId: "audio-mixer",
+        workerUrl: "https://songnmfy-core-auth-preview-songnmfy-backend.ocak-fn22.workers.dev",
+        expectedOrigin: "https://songnmfy-audio-mixer-preview.pages.dev",
+        firebase: Object.freeze({
+          apiKey: "AIzaSyAHqoVoEd5L5tEtbnTi7IrIiD5EUPLDi14",
+          authDomain: "songnmfy-production.firebaseapp.com",
+          projectId: "songnmfy-production",
+          storageBucket: "songnmfy-production.firebasestorage.app",
+          messagingSenderId: "224314159970",
+          appId: "1:224314159970:web:744ae0eda2def7b39a723b"
+        })
+      });
+    </script>
+    <script src="./core-app-auth.js"></script>
+
 
     <div class="bg-[#050a10] main-glowing-panel p-4 rounded-xl w-[800px] min-w-[800px] max-w-[800px] shrink-0 relative z-10 mt-2">
         
@@ -2238,23 +2271,8 @@
         })();
     </script>
 
-    <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth-compat.js"></script>
-    <script>
-      window.SONGNMFY_CORE_APP_AUTH = Object.freeze({
-        appId: "audio-mixer",
-        workerUrl: "https://songnmfy-core-auth-preview-songnmfy-backend.ocak-fn22.workers.dev",
-        expectedOrigin: "https://songnmfy-audio-mixer-preview.pages.dev",
-        firebase: Object.freeze({
-          apiKey: "AIzaSyAHqoVoEd5L5tEtbnTi7IrIiD5EUPLDi14",
-          authDomain: "songnmfy-production.firebaseapp.com",
-          projectId: "songnmfy-production",
-          storageBucket: "songnmfy-production.firebasestorage.app",
-          messagingSenderId: "224314159970",
-          appId: "1:224314159970:web:744ae0eda2def7b39a723b"
-        })
-      });
-    </script>
-    <script src="./core-app-auth.js"></script>
+    
+    
+    
 </body>
 </html>
