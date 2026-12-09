@@ -97,3 +97,11 @@ CORE memiliki draft kontrak metadata handoff dan client sesi app-scoped. Belum a
 - **PASS:** file terlihat di antrean menurut pemilik. **Belum PASS:** playback terdengar, proses mastering, file ekspor MP3/WAV baru, dan pengiriman hasil mastering ke AUDIONMIX.
 - Langkah berikutnya untuk acceptance child ini adalah memutar item antrean `hatiku`; setelah audio dipastikan normal, lakukan mastering/export sekali dan pastikan file hasil terpisah, unduhan lokal tetap tersedia, serta sumber di antrean tidak terhapus/ditimpa.
 - Tidak ada perubahan source, engine Web Audio/Tone, mastering algorithm, export/encoding, repo, konfigurasi, atau Pages deployment saat mencatat acceptance ini.
+
+## 10 DESEMBER 2026 — KONTRAK HANDOFF DARI LIBRARY SONGNMFY DIPERJELAS
+
+- Pemilik menetapkan tombol Library **Mastering** di SONGNMFY sebagai pemicu handoff audio ke antrean AUDIO MIXER tanpa download; tombol **Unduh** di SONGNMFY khusus untuk MP3 lokal dan tidak mengirim file.
+- Perubahan implementasi berada di parent SONGNMFY Preview saja; repo MixNmix, source engine, Web Audio/Tone, mastering, queue dan exporter tidak diubah.
+- Handoff menggunakan Studio parent, mempertahankan Project Context bila tersedia, lalu receiver AUDIO MIXER tetap memakai konfirmasi impor dan handler queue yang sudah ada.
+- Handoff awal versi sebelumnya pernah membuat item queue terlihat setelah pemilik menekan Unduh, tetapi itu terjadi sebelum pemisahan tombol. Acceptance manual yang baru harus menguji tombol Mastering di Library; setelah file masuk, lanjutkan playback dan mastering pada item yang sama.
+- CI parent [48362056985](https://github.com/Kampung-Ombak/SONGNMFY-PRODUCTION/actions/runs/48362056985) dan live Preview smoke [48362081315](https://github.com/Kampung-Ombak/SONGNMFY-PRODUCTION/actions/runs/48362081315) **SUCCESS**. Belum ada klaim playback/mastering audio nyata dari acceptance baru.
