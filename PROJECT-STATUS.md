@@ -6,10 +6,12 @@
 - Regression guard ditambahkan ke `tests/core-app-auth-browser.test.mjs`: memastikan MIME type dideklarasikan sebelum gate `window.parent` dan tetap tersedia saat event `mastering_completed` dibuat.
 - Commits: source fix `b772c23f47bfb9624fc82c47c034b286968be26a`; test guard `6ff71f836f182997e8685d8222f779d091be54da`; koreksi regex test `55e236e2723b62616b5884d4261269fee07fe779`.
 - PR AUDIO MIXER #4 tetap open/draft; latest head saat catatan dibuat `55e236e2723b62616b5884d4261269fee07fe779`.
-- CI run [48327060751](https://github.com/Kampung-Ombak/MixNmix/actions/runs/48327060751): **syntax dan static/entry-asset validation lulus**; Playwright browser step masih menunggu Chromium installation pada pemeriksaan terakhir. Belum boleh menyatakan browser test lulus.
-- Preview deploy untuk SHA baru belum dilakukan/diverifikasi. Perubahan Production/GitHub Pages main, AUDIONMIX, SONGNMFY host, CORE/Worker/D1/Firebase, dan shared configuration tidak disentuh.
+- CI run [48327060751](https://github.com/Kampung-Ombak/MixNmix/actions/runs/48327060751): **SUCCESS**. Syntax/inline script & entry-asset validation lulus; Playwright child auth/import/logout test **1/1 pass, 0 fail**. Tes juga menguji assertion baru tentang scope MIME event mastering.
+- Dedicated Pages Preview deploy melalui run [48201391848](https://github.com/Kampung-Ombak/SONGNMFY-PRODUCTION/actions/runs/48201391848), job `148386656628`: **SUCCESS**. Log membuktikan source revision `55e236e2723b62616b5884d4261269fee07fe779`, dua file diunggah, dan deploy ke project `songnmfy-audio-mixer-preview`; URL stabil tetap `https://songnmfy-audio-mixer-preview.pages.dev/`.
+- Live Preview perimeter smoke setelah deploy, run [48320088641](https://github.com/Kampung-Ombak/SONGNMFY-PRODUCTION/actions/runs/48320088641), job `148387377635`: **SUCCESS**. Ketiga Pages root HTTP 200; Mixer dan AUDIONMIX auth bridge terbit; CORE Worker Preview health, D1 staging, app sessions, registration disabled, exact-origin CORS dan cross-app rejection lulus. Smoke ini tidak melakukan Firebase login, provider/media processing atau tes mastering audio nyata.
+- Perubahan hanya pada `MixNmix` Preview. Production/GitHub Pages main, AUDIONMIX source, SONGNMFY shell, CORE/Worker/D1/Firebase, dan shared configuration tidak disentuh.
 - Tidak ada perubahan pada Web Audio/Tone processing, algoritma mastering, trim/BPM/LUFS, queue, encoding MP3/WAV, metadata, dan cara download lokal.
-- Langkah berikutnya: pastikan CI run `48327060751` selesai sukses, deploy hanya AUDIO MIXER Pages Preview, lalu lanjutkan acceptance satu lagu nyata SONGNMFY → AUDIO MIXER → AUDIONMIX. Jangan mengulang SSO/setup akun.
+- Langkah berikutnya: lakukan acceptance satu lagu nyata di browser pemilik: hasil lagu SONGNMFY harus masuk ke AUDIO MIXER, dimainkan, dimaster/export, lalu diteruskan ke AUDIONMIX. Catat status setiap tahap; jangan mengulang SSO/setup akun.
 
 # AUDIO MIXER — PROJECT STATUS & HANDOFF
 
