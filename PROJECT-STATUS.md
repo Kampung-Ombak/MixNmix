@@ -114,3 +114,13 @@ CORE memiliki draft kontrak metadata handoff dan client sesi app-scoped. Belum a
 - **PASS manual:** handoff tombol Mastering dari parent ke AUDIO MIXER menurut pemilik. Repo/source MixNmix tidak berubah untuk acceptance ini.
 - **Belum PASS:** playback audio aktual, mastering/export, validasi metadata/Project ID pada item, dan pemeriksaan bahwa sumber tetap utuh.
 - Langkah berikutnya: putar item yang diterima. Setelah playback normal, lakukan mastering/export satu kali dan periksa output baru serta retensi sumber.
+
+
+## 10 DESEMBER 2026 — ACCEPTANCE PEMILIK: PLAYBACK DAN EKSPOR AUDIO MIXER BERHASIL
+
+- Pemilik mengonfirmasi item audio `hatiku` yang masuk dari SONGNMFY dapat diputar normal di AUDIO MIXER.
+- Pemilik menguji ekspor langsung dari AUDIO MIXER; ekspor berhasil dan output masuk ke AUDIONMIX.
+- **PASS manual:** playback file sumber di Mixer dan proses ekspor/handoff hasil ke AUDIONMIX menurut konfirmasi pemilik.
+- Belum diverifikasi dari laporan ini: perbandingan metadata/Project ID, codec/format/ukuran output, bukti sumber tetap utuh setelah ekspor, dan playback/render lanjutan di AUDIONMIX.
+- Tidak ada perubahan source MixNmix, engine Web Audio/Tone, mastering algorithm, queue, encoder/exporter, atau deployment ketika acceptance dicatat.
+- Tahap berikutnya pindah ke AUDIONMIX: periksa file hasil ekspor, playback, lalu render single-track.
