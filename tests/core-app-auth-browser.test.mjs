@@ -34,6 +34,16 @@ test("real CORE child auth client: SSO, authorized file import, send policy, and
   assert.ok(appHtml.includes("handleFiles(this.files)"), "AUDIO MIXER file input must keep using its existing queue handler");
   assert.ok(appHtml.includes("audioQueue.push({ file, status: 'queued', projectContext });"), "AUDIO MIXER must append imported files with their Project ID to its existing audio queue");
   assert.ok(appHtml.includes('recordEvent?.("mastering_completed", job.projectContext'), "AUDIO MIXER must record the completed mastering step");
+  const masteringExportIndex = appHtml.indexOf("await saveExportedBlob(blob, outputName, directoryHandle);");
+  const masteringEventIndex = appHtml.indexOf('recordEvent?.("mastering_completed", job.projectContext', masteringExportIndex);
+  const handoffTypeIndex = appHtml.indexOf("const handoffType = blob.type ||", masteringExportIndex);
+  const handoffGateIndex = appHtml.indexOf("if (window.parent !== window", masteringExportIndex);
+  assert.ok(masteringExportIndex >= 0 && handoffTypeIndex > masteringExportIndex &&
+    handoffTypeIndex < handoffGateIndex && handoffGateIndex < masteringEventIndex,
+    "the mastered output MIME type must be declared in the export job scope before the optional handoff gate");
+  assert.match(appHtml.slice(masteringEventIndex, masteringEventIndex + 700),
+    /mimeType:\\s*handoffType/,
+    "the mastering_completed event must read a MIME type that remains in scope after the handoff block");
   const browser = await chromium.launch({ headless: true });
   let logoutRequests = 0;
   let sessionRequests = 0;
