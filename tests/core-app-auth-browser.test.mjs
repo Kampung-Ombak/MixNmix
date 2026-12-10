@@ -44,11 +44,11 @@ test("real CORE child auth client: SSO, authorized file import, send policy, and
   const handoffTypeIndex = appHtml.indexOf("const handoffType = blob.type ||", masteringExportIndex);
   const handoffGateIndex = appHtml.indexOf("if (window.parent !== window", masteringExportIndex);
   assert.ok(masteringExportIndex >= 0 && handoffTypeIndex > masteringExportIndex &&
-    handoffTypeIndex < handoffGateIndex && handoffGateIndex < masteringEventIndex,
-    "the mastered output MIME type must be declared in the export job scope before the optional handoff gate");
+    handoffTypeIndex < masteringEventIndex && masteringEventIndex < handoffGateIndex,
+    "mastering_completed must be recorded after the output is saved and before the next-stage handoff is requested");
   assert.match(appHtml.slice(masteringEventIndex, masteringEventIndex + 700),
     /mimeType:\s*handoffType/,
-    "the mastering_completed event must read a MIME type that remains in scope after the handoff block");
+    "the mastering_completed event must use the output MIME type declared in the export job scope");
   const browser = await chromium.launch({ headless: true });
   let logoutRequests = 0;
   let sessionRequests = 0;
