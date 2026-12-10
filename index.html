@@ -4,6 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AUDIO MIXER</title>
+    <script>document.documentElement.classList.add("core-app-auth-loading");</script>
+    <style id="core-app-auth-lock">html.core-app-auth-loading body > *:not(#core-app-auth-root),html.core-app-auth-locked body > *:not(#core-app-auth-root){visibility:hidden!important;pointer-events:none!important}</style>
+    <link rel="stylesheet" href="./core-app-auth.css">
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -155,6 +158,39 @@
     </style>
 </head>
 <body class="min-h-screen flex items-center justify-center p-2 relative overflow-hidden min-w-[850px]" oncontextmenu="return false;">
+    <script>
+      (() => {
+        // Embedded modules receive the Firebase ID token from SONGNMFY and do not
+        // need a second Firebase SDK. Standalone mode loads Firebase on demand.
+        if (window.parent !== window) return;
+        const loadFirebaseScript = (src) => new Promise((resolve, reject) => {
+          const script = document.createElement("script");
+          script.src = src;
+          script.onload = resolve;
+          script.onerror = () => reject(new Error("FIREBASE_SDK_LOAD_FAILED"));
+          document.head.appendChild(script);
+        });
+        window.SONGNMFYFirebaseReady = loadFirebaseScript("https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js")
+          .then(() => loadFirebaseScript("https://www.gstatic.com/firebasejs/13.4.0/firebase-auth-compat.js"));
+      })();
+    </script>
+    <script>
+      window.SONGNMFY_CORE_APP_AUTH = Object.freeze({
+        appId: "audio-mixer",
+        workerUrl: "https://songnmfy-core-auth-preview-songnmfy-backend.ocak-fn22.workers.dev",
+        expectedOrigin: "https://songnmfy-audio-mixer-preview.pages.dev",
+        firebase: Object.freeze({
+          apiKey: "AIzaSyAHqoVoEd5L5tEtbnTi7IrIiD5EUPLDi14",
+          authDomain: "songnmfy-production.firebaseapp.com",
+          projectId: "songnmfy-production",
+          storageBucket: "songnmfy-production.firebasestorage.app",
+          messagingSenderId: "224314159970",
+          appId: "1:224314159970:web:744ae0eda2def7b39a723b"
+        })
+      });
+    </script>
+    <script src="./core-app-auth.js"></script>
+
 
     <div class="bg-[#050a10] main-glowing-panel p-4 rounded-xl w-[800px] min-w-[800px] max-w-[800px] shrink-0 relative z-10 mt-2">
         
@@ -539,9 +575,15 @@
         function handleFiles(files) {
             if (!files || files.length === 0 || isBatchExporting) return;
             let added = 0;
+            const projectContext = window.SONGNMFYStudioHandoff?.getCurrentImportContext?.() || null;
             Array.from(files).forEach(file => {
                 if (!isAudioFile(file)) return;
-                audioQueue.push({ file, status: 'queued' });
+                audioQueue.push({ file, status: 'queued', projectContext });
+                if (projectContext) {
+                    window.SONGNMFYStudioHandoff?.recordEvent?.("queue_added", projectContext, {
+                        fileName: file.name, mimeType: file.type, byteSize: file.size
+                    });
+                }
                 added++;
             });
 
@@ -1908,6 +1950,11 @@
                 for (let i = 0; i < jobs.length; i++) {
                     const job = jobs[i];
                     job.status = 'processing';
+                    if (job.projectContext) {
+                        window.SONGNMFYStudioHandoff?.recordEvent?.("mastering_started", job.projectContext, {
+                            inputFileName: job.file.name, byteSize: job.file.size, outputFormat: settings.format
+                        });
+                    }
                     renderQueueList();
                     const shortName = job.file.name.length > 36 ? job.file.name.slice(0, 33) + '...' : job.file.name;
                     trackStatusEl.textContent = `EKSPOR ${i + 1}/${jobs.length}: ${shortName}`;
@@ -1936,12 +1983,37 @@
 
                         const outputName = makeUniqueFileName(createOutputName(job.file, settings), usedNames);
                         await saveExportedBlob(blob, outputName, directoryHandle);
+                        const handoffType = blob.type || (settings.format === 'mp3' ? 'audio/mpeg' : 'audio/wav');
+                        // Record completed mastering before requesting the next-stage transfer.
+                        if (job.projectContext) {
+                            window.SONGNMFYStudioHandoff?.recordEvent?.("mastering_completed", job.projectContext, {
+                                inputFileName: job.file.name, outputFileName: outputName,
+                                mimeType: handoffType, byteSize: blob.size, outputFormat: settings.format
+                            });
+                        }
+                        // Preserve the normal export/download. When embedded in SONGNMFY Studio,
+                        // also pass this completed mastered file to the already-open AUDIONMIX module.
+                        if (window.parent !== window &&
+                            window.SONGNMFYStudioHandoff &&
+                            typeof window.SONGNMFYStudioHandoff.sendFiles === 'function') {
+                            try {
+                                const handoffFile = new File([blob], outputName, { type: handoffType });
+                                window.SONGNMFYStudioHandoff.sendFiles('audionmix', [handoffFile], job.projectContext);
+                            } catch (handoffError) {
+                                console.warn('Handoff ke AUDIONMIX tidak tersedia; ekspor lokal tetap berhasil.', handoffError);
+                            }
+                        }
                         job.status = 'done';
                         renderQueueList();
                         downloadBtn.innerHTML = `<i class="fas fa-check"></i><span>${i + 1}/${jobs.length} • OK</span>`;
                     } catch (err) {
                         if (progressTimer) clearInterval(progressTimer);
                         console.error(`Gagal mengekspor ${job.file.name}:`, err);
+                        if (job.projectContext) {
+                            window.SONGNMFYStudioHandoff?.recordEvent?.("mastering_failed", job.projectContext, {
+                                inputFileName: job.file.name, errorCode: String(err?.name || "EXPORT_ERROR").slice(0, 80)
+                            });
+                        }
                         job.status = 'error';
                         failures.push(job.file.name);
                         renderQueueList();
@@ -2199,5 +2271,9 @@
             window.matchMedia('(display-mode: standalone)').addEventListener?.('change', updateInstallButton);
         })();
     </script>
+
+    
+    
+    
 </body>
 </html>

@@ -2,9 +2,9 @@ name: Validate Static App
 
 on:
   push:
-    branches: [main]
+    branches: [main, preview/cloudflare-pages-origin]
   pull_request:
-    branches: [main]
+    branches: [main, preview/cloudflare-pages-origin]
   workflow_dispatch:
 
 permissions:
@@ -13,7 +13,7 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 12
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -37,6 +37,38 @@ jobs:
           if (!fs.existsSync(htmlPath)) throw new Error("Missing root index.html");
           const html = fs.readFileSync(htmlPath, "utf8");
           if (!/<title\b[^>]*>\s*[^<]+<\/title>/i.test(html)) throw new Error("HTML title is missing");
+
+          const authPath = path.join(root, "core-app-auth.js");
+          if (!fs.existsSync(authPath)) throw new Error("Missing CORE app auth client");
+          const authCode = fs.readFileSync(authPath, "utf8");
+          const authCheck = spawnSync(process.execPath, ["--check", authPath], { encoding: "utf8" });
+          if (authCheck.status !== 0) throw new Error("CORE app auth syntax failed: " + (authCheck.stderr || authCheck.stdout));
+          if (/localStorage|sessionStorage/.test(authCode)) {
+            throw new Error("CORE app-session bearer token must not be persisted in browser storage.");
+          }
+          if (!authCode.includes('credentials: "omit"') ||
+              !authCode.includes('redirect: "error"') ||
+              !authCode.includes("/v2/apps/") ||
+              !authCode.includes("appSessionToken")) {
+            throw new Error("CORE app-session isolation and in-memory token invariants are incomplete.");
+          }
+          if (!authCode.includes('https://feat-songnmfy-core-session-c.songnmfy-production.pages.dev') ||
+              !authCode.includes('event.origin !== SONGNMFY_PARENT_ORIGIN') ||
+              !authCode.includes('event.source !== window.parent') ||
+              !authCode.includes('SONGNMFY_SSO_TOKEN') ||
+              !authCode.includes('SONGNMFY_SSO_LOGOUT') ||
+              !authCode.includes('SONGNMFY_APP_SESSION_LOGGED_OUT')) {
+            throw new Error("Single-login SSO must validate the exact SONGNMFY parent origin/source and support token/logout messages.");
+          }
+          if (!authCode.includes("firebase.auth.Auth.Persistence.NONE") ||
+              !authCode.includes("firebase.auth.Auth.Persistence.LOCAL")) {
+            throw new Error("Embedded modules must not persist a second Firebase login; standalone Preview auth remains supported.");
+          }
+          console.log("PASS: strict single-login SSO origin, source, app ID, and logout guards.");
+          const expectedAppId = html.includes("<title>AUDIO MIXER</title>") ? "audio-mixer" : "audionmix";
+          if (!html.includes('appId: "' + expectedAppId + '"')) {
+            throw new Error("App ID must be fixed to the matching application, not user-controlled.");
+          }
 
           const temp = fs.mkdtempSync(path.join(os.tmpdir(), "static-app-check-"));
           let inlineCount = 0;
@@ -109,3 +141,10 @@ jobs:
             fs.rmSync(temp, { recursive: true, force: true });
           }
           NODE
+
+      - name: Install free Playwright browser test dependency
+        run: npm install --no-save --no-package-lock playwright
+      - name: Install Chromium for browser acceptance tests
+        run: npx playwright install --with-deps chromium
+      - name: Run real CORE child auth browser test
+        run: node --test tests/core-app-auth-browser.test.mjs
