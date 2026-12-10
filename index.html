@@ -1984,6 +1984,13 @@
                         const outputName = makeUniqueFileName(createOutputName(job.file, settings), usedNames);
                         await saveExportedBlob(blob, outputName, directoryHandle);
                         const handoffType = blob.type || (settings.format === 'mp3' ? 'audio/mpeg' : 'audio/wav');
+                        // Record completed mastering before requesting the next-stage transfer.
+                        if (job.projectContext) {
+                            window.SONGNMFYStudioHandoff?.recordEvent?.("mastering_completed", job.projectContext, {
+                                inputFileName: job.file.name, outputFileName: outputName,
+                                mimeType: handoffType, byteSize: blob.size, outputFormat: settings.format
+                            });
+                        }
                         // Preserve the normal export/download. When embedded in SONGNMFY Studio,
                         // also pass this completed mastered file to the already-open AUDIONMIX module.
                         if (window.parent !== window &&
@@ -1995,12 +2002,6 @@
                             } catch (handoffError) {
                                 console.warn('Handoff ke AUDIONMIX tidak tersedia; ekspor lokal tetap berhasil.', handoffError);
                             }
-                        }
-                        if (job.projectContext) {
-                            window.SONGNMFYStudioHandoff?.recordEvent?.("mastering_completed", job.projectContext, {
-                                inputFileName: job.file.name, outputFileName: outputName,
-                                mimeType: handoffType, byteSize: blob.size, outputFormat: settings.format
-                            });
                         }
                         job.status = 'done';
                         renderQueueList();
