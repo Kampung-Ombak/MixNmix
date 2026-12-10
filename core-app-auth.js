@@ -403,13 +403,15 @@
       const transfer = new DataTransfer();
       files.forEach(file => transfer.items.add(file));
       input.files = transfer.files;
-      input.dispatchEvent(new Event("change", { bubbles: true }));
+      // Record acceptance before the change handler reports queue_added,
+      // so the Production Proof sequence reflects import → queue.
       if (projectContext) {
         recordProcessEvent("handoff_imported", projectContext, {
           sourceAppId: String(data.sourceAppId || ""),
           queueCount: files.length
         });
       }
+      input.dispatchEvent(new Event("change", { bubbles: true }));
     } catch (_) {
       window.alert("Browser tidak mendukung impor langsung. Silakan gunakan impor manual.");
     } finally {
