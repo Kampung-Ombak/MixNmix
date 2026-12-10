@@ -18,6 +18,11 @@ const authSource = fs.readFileSync(new URL("../core-app-auth.js", import.meta.ur
 assert.match(authSource, /pendingUnlockMember/);
 assert.match(authSource, /documentReady = document\.readyState !== "loading"/);
 assert.match(authSource, /document\.addEventListener\("DOMContentLoaded"/);
+const handoffStart = authSource.indexOf("function acceptHandoff(data) {");
+const handoffEnd = authSource.indexOf("\n  window.SONGNMFYStudioHandoff", handoffStart);
+const handoffSource = authSource.slice(handoffStart, handoffEnd);
+assert.ok(handoffSource.indexOf('recordProcessEvent("handoff_imported"') < handoffSource.indexOf('input.dispatchEvent(new Event("change"'),
+  "handoff_imported must be recorded before the child change handler can emit queue_added");
 const appHtml = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
 
 test("real CORE child auth client: SSO, authorized file import, send policy, and logout", async () => {
